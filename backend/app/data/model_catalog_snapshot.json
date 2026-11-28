@@ -43,6 +43,15 @@
       "anthropic/claude-haiku-4-5"
     ]
   },
+  "openrouter": {
+    "default": "anthropic/claude-sonnet-5.5",
+    "models": [
+      "anthropic/claude-fable-5.2",
+      "anthropic/claude-opus-5.5",
+      "anthropic/claude-sonnet-5.5",
+      "anthropic/claude-haiku-5.5"
+    ]
+  },
   "claude_code": {
     "default": "claude-opus-5",
     "models": [

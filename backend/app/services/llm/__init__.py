@@ -18,7 +18,7 @@ from app.services.llm.base import (
 )
 
 
-ProviderId = Literal["anthropic", "openai", "gemini", "requesty", "codex"]
+ProviderId = Literal["anthropic", "openai", "gemini", "requesty", "openrouter", "codex"]
 
 
 def resolve_api_key(provider_id: str, api_keys: dict[str, str]) -> str | None:
@@ -54,6 +54,9 @@ def get_provider(provider_id: ProviderId, api_key: str | None) -> Provider:
     if provider_id == "requesty":
         from app.services.llm.anthropic import RequestyProvider
         return RequestyProvider(api_key=api_key)
+    if provider_id == "openrouter":
+        from app.services.llm.anthropic import OpenRouterProvider
+        return OpenRouterProvider(api_key=api_key)
     raise ProviderNotConfigured(provider_id, f"unknown provider {provider_id!r}")
 
 

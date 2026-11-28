@@ -8,11 +8,16 @@
 | `openai` | `gpt-4o` |
 | `gemini` | `gemini-2.0-flash-exp` |
 | `requesty` | `anthropic/claude-sonnet-5` |
+| `openrouter` | `anthropic/claude-sonnet-5.5` |
 | `codex` | `gpt-5.5` |
 
 ## Requesty
 
 `requesty` goes through the Requesty router's Anthropic-compatible Messages endpoint and reuses the Anthropic adapter (streaming, tool use, inline images, `cache_control`). Model ids are router-qualified: `anthropic/claude-sonnet-5`, `openai/gpt-5.5`, `vertex/gemini-2.5-pro`. The base URL defaults to `https://router.requesty.ai`; set `REQUESTY_BASE_URL` for a private deployment (a trailing `/v1` is tolerated).
+
+## OpenRouter
+
+`openrouter` works the same way through OpenRouter's Anthropic-compatible endpoint. Model ids are router-qualified with dotted versions: `anthropic/claude-sonnet-5.5`, `openai/gpt-5.5`. The base URL defaults to `https://openrouter.ai/api`; set `OPENROUTER_BASE_URL` to override it (a trailing `/v1` is tolerated).
 
 ## Codex (ChatGPT subscription)
 
@@ -53,7 +58,7 @@ All three providers stream. The agent loop uses `async for ev in provider.stream
 
 ## Tool results with images
 
-Only Anthropic supports inline image blocks in tool results (also Requesty with Claude models; Requesty drops them silently for other models). When a screenshot is captured and the active provider is neither Anthropic nor Requesty with a Claude model, the agent injects a note: `"N image(s) captured but current provider doesn't accept inline images — switch to Anthropic to view them"`.
+Only Anthropic supports inline image blocks in tool results (also Requesty and OpenRouter with Claude models; for other models the routers are not trusted to pass them). When a screenshot is captured and the active provider is neither Anthropic nor a router with a Claude model, the agent injects a note: `"N image(s) captured but current provider doesn't accept inline images — switch to Anthropic to view them"`.
 
 ## Agent-loop caps
 

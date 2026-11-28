@@ -21,6 +21,7 @@ import os
 from contextlib import asynccontextmanager
 from typing import Any, AsyncIterator
 
+import httpx
 from anthropic import AsyncAnthropic
 
 from app.services.llm.base import (
@@ -173,9 +174,11 @@ class RequestyProvider(AnthropicProvider):
     """
 
     id = "requesty"
+    _base_url_env = "REQUESTY_BASE_URL"
+    _default_base_url = REQUESTY_BASE_URL
 
     def __init__(self, api_key: str) -> None:
-        base_url = os.environ.get("REQUESTY_BASE_URL") or REQUESTY_BASE_URL
+        base_url = os.environ.get(self._base_url_env) or self._default_base_url
         # The SDK appends /v1/messages itself; tolerate the OpenAI-style
         # ".../v1" form other tools use for the same router.
         base_url = base_url.rstrip("/").removesuffix("/v1")
@@ -188,6 +191,39 @@ class RequestyProvider(AnthropicProvider):
         Anthropic's paginated shape, so read it raw.
         """
         body = await self._client.get("/v1/models", cast_to=object)
+        models = [m for m in (body or {}).get("data") or [] if isinstance(m.get("id"), str)]
+        models.sort(key=lambda m: m.get("created") or 0, reverse=True)
+        retval = [m["id"] for m in models]
+        return retval
+
+
+OPENROUTER_BASE_URL = "https://openrouter.ai/api"
+
+
+class OpenRouterProvider(RequestyProvider):
+    """OpenRouter via its Anthropic-compatible Messages endpoint.
+
+    Same wire as Requesty for ``/v1/messages``. Model ids are
+    router-qualified (``anthropic/claude-sonnet-5.5``, ``openai/gpt-5.5``).
+    """
+
+    id = "openrouter"
+    _base_url_env = "OPENROUTER_BASE_URL"
+    _default_base_url = OPENROUTER_BASE_URL
+
+    async def list_models(self) -> list[str]:
+        """Router catalog, newest-first.
+
+        Fetched without the SDK: given an ``anthropic-version`` header,
+        OpenRouter answers ``/v1/models`` in Anthropic's paginated shape
+        with every id wrongly prefixed ``anthropic/``. A plain GET returns
+        the full OpenAI-shaped catalog with the real ids.
+        """
+        url = f"{str(self._client.base_url).rstrip('/')}/v1/models"
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            resp = await client.get(url, headers={"Authorization": f"Bearer {self._client.api_key}"})
+            resp.raise_for_status()
+            body = resp.json()
         models = [m for m in (body or {}).get("data") or [] if isinstance(m.get("id"), str)]
         models.sort(key=lambda m: m.get("created") or 0, reverse=True)
         retval = [m["id"] for m in models]
