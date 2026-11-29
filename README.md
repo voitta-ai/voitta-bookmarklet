@@ -3,7 +3,7 @@
 An AI assistant you open on any web page with a bookmarklet. It reads the
 page you are on, runs Python for analysis and reports, and keeps your
 conversations and projects on your own machine. Bring your own model: an
-Anthropic, OpenAI, Gemini or Requesty API key, or a Claude subscription.
+Anthropic, OpenAI, Gemini, Requesty or OpenRouter API key, or a Claude subscription.
 
 ## Contents
 
@@ -75,9 +75,10 @@ neither bookmarklet opens it on some page, use the
 
 The first time it opens, the panel shows Settings (the gear icon brings it
 back later). Pick a provider and paste its API key. Anthropic, OpenAI, Google
-Gemini and Requesty are supported. If you have a Claude Pro or Max
+Gemini, Requesty and OpenRouter are supported. If you have a Claude Pro or Max
 subscription, choose **Claude (subscription)** if it is listed, and paste a
-token from `claude setup-token`.
+token from `claude setup-token` when the chat asks for it. It is listed when
+Claude Code is available; see `docs/03-providers.md`.
 
 Keys are stored in `settings.json` in your data directory (the data volume
 under Docker).

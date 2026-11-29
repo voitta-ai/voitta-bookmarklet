@@ -8,11 +8,44 @@
 | `openai` | `gpt-4o` |
 | `gemini` | `gemini-2.0-flash-exp` |
 | `requesty` | `anthropic/claude-sonnet-5` |
+| `openrouter` | `anthropic/claude-sonnet-5.5` |
 | `codex` | `gpt-5.5` |
+| `claude_code` | `claude-opus-5` |
 
 ## Requesty
 
 `requesty` goes through the Requesty router's Anthropic-compatible Messages endpoint and reuses the Anthropic adapter (streaming, tool use, inline images, `cache_control`). Model ids are router-qualified: `anthropic/claude-sonnet-5`, `openai/gpt-5.5`, `vertex/gemini-2.5-pro`. The base URL defaults to `https://router.requesty.ai`; set `REQUESTY_BASE_URL` for a private deployment (a trailing `/v1` is tolerated).
+
+## OpenRouter
+
+`openrouter` works the same way through OpenRouter's Anthropic-compatible endpoint. Model ids are router-qualified with dotted versions: `anthropic/claude-sonnet-5.5`, `openai/gpt-5.5`. The base URL defaults to `https://openrouter.ai/api`; set `OPENROUTER_BASE_URL` to override it (a trailing `/v1` is tolerated).
+
+## Claude (subscription)
+
+`claude_code` runs on a Claude Pro or Max plan instead of an API key. It is not one of the API adapters above: it drives the Claude Code engine through the Claude Agent SDK, which keeps its own conversation, tool loop and session history. Voitta's tools reach it over an in-process MCP server.
+
+### When it is offered
+
+Settings lists **Claude (subscription)** only when the engine can run: the `claude_agent_sdk` Python package is installed and a Claude Code binary is available, either the one bundled with the SDK or a system `claude` install. When both exist, the newer one is used, because new models need a recent engine. If the entry is missing, install Claude Code or let the app's installer finish adding the SDK; no restart is needed.
+
+### Connecting
+
+1. In Settings, choose **Claude (subscription)**. There is no API-key field.
+2. Send a message. The first turn without a valid token asks for one in the chat.
+3. In a terminal, run `claude setup-token` and approve in the browser. It prints a token starting with `sk-ant-oat01-`. On a shared server, run it on your own computer.
+4. Paste the token into the masked box in the chat. Voitta checks it with a short probe turn and then runs your original message.
+
+The token is not your existing `claude` login: Voitta keeps a separate Claude Code configuration per user and does not read `~/.claude`. The token never appears in the chat or the conversation database. It is stored in a file readable only by you, under the user's data directory, and passed to the engine as `CLAUDE_CODE_OAUTH_TOKEN`. `ANTHROPIC_API_KEY` is removed from the engine's environment, because an API key would take precedence over the subscription.
+
+When the token expires or is revoked, the next turn asks for a new one. To remove it, click **Disconnect** under the provider in Settings.
+
+### Models and history
+
+The model list comes from Anthropic's Models API, called with the token, so it shows the models your plan includes. Without a token, or if that call fails, Settings shows a built-in list. In this mode the conversation picker lists the engine's own sessions rather than Voitta's chat threads; picking one continues that session.
+
+### Server mode
+
+On a shared server each user's token and sessions are kept apart under their own data directory. Holding users' subscription tokens on a server should be checked against Anthropic's commercial terms before a commercial launch; per-user API keys are the safe default there.
 
 ## Codex (ChatGPT subscription)
 
@@ -53,7 +86,7 @@ All three providers stream. The agent loop uses `async for ev in provider.stream
 
 ## Tool results with images
 
-Only Anthropic supports inline image blocks in tool results (also Requesty with Claude models; Requesty drops them silently for other models). When a screenshot is captured and the active provider is neither Anthropic nor Requesty with a Claude model, the agent injects a note: `"N image(s) captured but current provider doesn't accept inline images — switch to Anthropic to view them"`.
+Only Anthropic supports inline image blocks in tool results (also Requesty and OpenRouter with Claude models; for other models the routers are not trusted to pass them). When a screenshot is captured and the active provider is neither Anthropic nor a router with a Claude model, the agent injects a note: `"N image(s) captured but current provider doesn't accept inline images — switch to Anthropic to view them"`.
 
 ## Agent-loop caps
 

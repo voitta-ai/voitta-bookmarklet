@@ -641,11 +641,11 @@ async def run_turn(*, messages: list[LlmMessage], run: RunContext) -> None:
                     step, _tool_result_text(content_payload), not res.ok, attachments,
                 )
 
-            # Requesty silently drops tool_result images for non-Claude
-            # models, so those get the textual note below instead.
+            # The routers (Requesty, OpenRouter) pass tool_result images
+            # only to Claude models; others get the textual note below.
             if image_blocks and (
                 provider_id == "anthropic"
-                or (provider_id == "requesty" and "claude" in use_model)
+                or (provider_id in ("requesty", "openrouter") and "claude" in use_model)
             ):
                 text_part = _tool_result_text(content_payload)
                 content_parts: list[dict[str, Any]] = [
