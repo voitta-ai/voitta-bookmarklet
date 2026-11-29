@@ -218,13 +218,19 @@ class OpenRouterProvider(RequestyProvider):
         OpenRouter answers ``/v1/models`` in Anthropic's paginated shape
         with every id wrongly prefixed ``anthropic/``. A plain GET returns
         the full OpenAI-shaped catalog with the real ids.
+
+        Only models that accept ``tools`` are listed: every agent turn
+        sends tool schemas, which the others reject or ignore.
         """
         url = f"{str(self._client.base_url).rstrip('/')}/v1/models"
         async with httpx.AsyncClient(timeout=30.0) as client:
             resp = await client.get(url, headers={"Authorization": f"Bearer {self._client.api_key}"})
             resp.raise_for_status()
             body = resp.json()
-        models = [m for m in (body or {}).get("data") or [] if isinstance(m.get("id"), str)]
+        models = [
+            m for m in (body or {}).get("data") or []
+            if isinstance(m.get("id"), str) and "tools" in (m.get("supported_parameters") or [])
+        ]
         models.sort(key=lambda m: m.get("created") or 0, reverse=True)
         retval = [m["id"] for m in models]
         return retval
