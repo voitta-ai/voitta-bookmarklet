@@ -77,7 +77,8 @@ The first time it opens, the panel shows Settings (the gear icon brings it
 back later). Pick a provider and paste its API key. Anthropic, OpenAI, Google
 Gemini, Requesty and OpenRouter are supported. If you have a Claude Pro or Max
 subscription, choose **Claude (subscription)** if it is listed, and paste a
-token from `claude setup-token`.
+token from `claude setup-token` when the chat asks for it. It is listed when
+Claude Code is available; see `docs/03-providers.md`.
 
 Keys are stored in `settings.json` in your data directory (the data volume
 under Docker).
