@@ -9,6 +9,7 @@
 | `gemini` | `gemini-2.0-flash-exp` |
 | `requesty` | `anthropic/claude-sonnet-5` |
 | `openrouter` | `anthropic/claude-sonnet-5.5` |
+| `nvidia` | `nvidia/nemotron-3.5-super-vl-120b-a12b` |
 | `codex` | `gpt-5.5` |
 | `claude_code` | `claude-opus-5` |
 
@@ -19,6 +20,10 @@
 ## OpenRouter
 
 `openrouter` works the same way through OpenRouter's Anthropic-compatible endpoint. Model ids are router-qualified with dotted versions: `anthropic/claude-sonnet-5.5`, `openai/gpt-5.5`. The base URL defaults to `https://openrouter.ai/api`; set `OPENROUTER_BASE_URL` to override it (a trailing `/v1` is tolerated).
+
+## NVIDIA
+
+`nvidia` uses the hosted models on build.nvidia.com. Create an API key there (it starts with `nvapi-`) and paste it in Settings. The endpoint, `https://integrate.api.nvidia.com/v1`, speaks only OpenAI Chat Completions, so `nvidia` has its own adapter (`backend/app/services/llm/nvidia.py`) instead of reusing the Anthropic or OpenAI one. Streaming and tool use work; images in tool results are sent as a text note, as for non-Claude router models. Model ids are vendor-qualified: `nvidia/nemotron-3.5-super-vl-120b-a12b`, `mistralai/mistral-large-4-1t-a52b`, `moonshotai/kimi-k3.1-pro`. The model list is the hosted catalog without embedding, retrieval and safety models; the catalog has no capability fields, so that filter goes by name. Set `NVIDIA_BASE_URL` to use another OpenAI-compatible NVIDIA endpoint, such as a self-hosted NIM.
 
 ## Claude (subscription)
 

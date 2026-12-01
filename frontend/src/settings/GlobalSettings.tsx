@@ -28,6 +28,7 @@ const PROVIDERS: { id: ProviderId; label: string }[] = [
   { id: "gemini", label: "Google (Gemini)" },
   { id: "requesty", label: "Requesty (router)" },
   { id: "openrouter", label: "OpenRouter (router)" },
+  { id: "nvidia", label: "NVIDIA (build.nvidia.com)" },
   { id: "codex", label: "Codex (ChatGPT subscription)" },
 ];
 
@@ -37,6 +38,7 @@ const KEY_PLACEHOLDER: Record<ProviderId, string> = {
   gemini: "AIza...",
   requesty: "sk-...",
   openrouter: "sk-or-...",
+  nvidia: "nvapi-...",
   codex: "", // ChatGPT subscription via the codex CLI — no API key field
   claude_code: "", // subscription brain — no API key field
 };
