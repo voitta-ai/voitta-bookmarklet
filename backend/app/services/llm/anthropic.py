@@ -185,15 +185,14 @@ class RequestyProvider(AnthropicProvider):
         self._client = AsyncAnthropic(api_key=api_key, base_url=base_url)
 
     async def list_models(self) -> list[str]:
-        """Router catalog, newest-first.
+        """Router catalog, sorted by id.
 
         ``/v1/models`` here is OpenAI-shaped (``{object, data}``), not
-        Anthropic's paginated shape, so read it raw.
+        Anthropic's paginated shape, so read it raw. Hundreds of ids, so
+        they are sorted by name, which groups each vendor's models together.
         """
         body = await self._client.get("/v1/models", cast_to=object)
-        models = [m for m in (body or {}).get("data") or [] if isinstance(m.get("id"), str)]
-        models.sort(key=lambda m: m.get("created") or 0, reverse=True)
-        retval = [m["id"] for m in models]
+        retval = sorted(m["id"] for m in (body or {}).get("data") or [] if isinstance(m.get("id"), str))
         return retval
 
 
@@ -212,7 +211,7 @@ class OpenRouterProvider(RequestyProvider):
     _default_base_url = OPENROUTER_BASE_URL
 
     async def list_models(self) -> list[str]:
-        """Router catalog, newest-first.
+        """Router catalog, sorted by id (see ``RequestyProvider``).
 
         Fetched without the SDK: given an ``anthropic-version`` header,
         OpenRouter answers ``/v1/models`` in Anthropic's paginated shape
@@ -227,12 +226,10 @@ class OpenRouterProvider(RequestyProvider):
             resp = await client.get(url, headers={"Authorization": f"Bearer {self._client.api_key}"})
             resp.raise_for_status()
             body = resp.json()
-        models = [
-            m for m in (body or {}).get("data") or []
+        retval = sorted(
+            m["id"] for m in (body or {}).get("data") or []
             if isinstance(m.get("id"), str) and "tools" in (m.get("supported_parameters") or [])
-        ]
-        models.sort(key=lambda m: m.get("created") or 0, reverse=True)
-        retval = [m["id"] for m in models]
+        )
         return retval
 
 
