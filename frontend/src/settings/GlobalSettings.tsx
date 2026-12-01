@@ -32,6 +32,8 @@ const PROVIDERS: { id: ProviderId; label: string }[] = [
   { id: "codex", label: "Codex (ChatGPT subscription)" },
 ];
 
+const MODEL_FILTER_THRESHOLD = 20;
+
 const KEY_PLACEHOLDER: Record<ProviderId, string> = {
   anthropic: "sk-ant-...",
   openai: "sk-...",
@@ -83,6 +85,8 @@ export default function GlobalSettings({ backendOrigin }: Props) {
   // Clear the in-flight unsaved key when switching providers so a
   // half-pasted key for OpenAI doesn't end up saved under Anthropic.
   useEffect(() => setApiKey(""), [provider]);
+  const [modelFilter, setModelFilter] = useState("");
+  useEffect(() => setModelFilter(""), [provider]);
 
   // Fetch the catalog whenever the selected provider changes (also fires on
   // mount / panel-open). Cache-first on the backend, so this is cheap.
@@ -146,6 +150,16 @@ export default function GlobalSettings({ backendOrigin }: Props) {
   // the pin selectable but warn, so the user can consciously switch.
   const pinnedButGone = Boolean(model) && choices.length > 0 && !choices.includes(model);
   const effectiveDefault = catalog.default || choices[0] || "";
+  // Router catalogs run to hundreds of ids; a filter box narrows the select.
+  // Every space-separated term must match; the selected model always stays.
+  const showModelFilter = choices.length > MODEL_FILTER_THRESHOLD;
+  const selectedModel = model && choices.includes(model) ? model : model ? "_custom" : effectiveDefault;
+  const filterTerms = modelFilter.toLowerCase().split(/\s+/).filter(Boolean);
+  const shownChoices = filterTerms.length
+    ? choices.filter(
+        (m) => m === selectedModel || filterTerms.every((t) => m.toLowerCase().includes(t)),
+      )
+    : choices;
   const providerHasKey = Boolean(hasKey[provider]);
   const isBrain = provider === AGENT_SDK_PROVIDER;
   // The subscription brain is only offered when the Claude Code engine is
@@ -279,16 +293,28 @@ export default function GlobalSettings({ backendOrigin }: Props) {
           {modelsLoading ? "Refreshing…" : "↻ Refresh"}
         </button>
       </div>
+      {showModelFilter && (
+        <input
+          type="search"
+          className="model-filter"
+          value={modelFilter}
+          placeholder={`Filter ${choices.length} models, e.g. "bedrock opus"`}
+          onChange={(e) => setModelFilter(e.target.value)}
+          autoComplete="off"
+          spellCheck={false}
+          style={{ marginBottom: 4 }}
+        />
+      )}
       <select
         id="vb-model"
-        value={model && choices.includes(model) ? model : model ? "_custom" : effectiveDefault}
+        value={selectedModel}
         onChange={(e) => setModels({ ...models, [provider]: e.target.value })}
         disabled={modelsLoading && choices.length === 0}
       >
         {choices.length === 0 && (
           <option value="">{modelsLoading ? "Loading models…" : "No models available"}</option>
         )}
-        {choices.map((m) => (
+        {shownChoices.map((m) => (
           <option key={m} value={m}>
             {m}
             {m === effectiveDefault ? "  (default)" : ""}
