@@ -3,8 +3,13 @@
 // Class names track styles/components/composer.css.
 
 import { useEffect, useRef, useState } from "react";
-import type { ImageAttachment } from "../lib/image-attach";
 import { extractImageFiles } from "../lib/image-attach";
+import {
+  ATTACH_ACCEPT,
+  extractAttachableFiles,
+  isFileAttachment,
+  type Attachment,
+} from "../lib/attachments";
 
 const ICON_PLUS = (
   <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
@@ -48,7 +53,7 @@ const ICON_STOP = (
 
 interface Props {
   busy: boolean;
-  attachments: ImageAttachment[];
+  attachments: Attachment[];
   onAttach: (files: File[]) => void;
   onRemoveAttachment: (index: number) => void;
   onSend: (text: string) => void;
@@ -132,7 +137,7 @@ export default function Composer({
     e.preventDefault();
     dragDepth.current = 0;
     setDragOver(false);
-    const files = extractImageFiles(e.dataTransfer?.items ?? null);
+    const files = extractAttachableFiles(e.dataTransfer?.items ?? null);
     if (files.length) onAttach(files);
   }
 
@@ -170,8 +175,8 @@ export default function Composer({
         <button
           className="ctb-icon"
           type="button"
-          title="Attach image"
-          aria-label="Attach image"
+          title="Attach images or files (text, Markdown, PDF, zip)"
+          aria-label="Attach file"
           onClick={onPlusClick}
           disabled={busy}
         >
@@ -180,15 +185,23 @@ export default function Composer({
         <input
           ref={fileInputRef}
           type="file"
-          accept="image/*"
+          accept={ATTACH_ACCEPT}
           multiple
           style={{ display: "none" }}
           onChange={onFilePicked}
         />
         <div className="ctb-attachments">
           {attachments.map((att, i) => (
-            <div className="ctb-chip" key={`${att.dataUrl.slice(0, 32)}-${i}`}>
-              <img src={att.dataUrl} alt="" />
+            <div
+              className={isFileAttachment(att) ? "ctb-chip ctb-chip-file" : "ctb-chip"}
+              key={isFileAttachment(att) ? `${att.file.name}-${i}` : `${att.dataUrl.slice(0, 32)}-${i}`}
+              title={isFileAttachment(att) ? att.file.name : undefined}
+            >
+              {isFileAttachment(att) ? (
+                <span className="ctb-chip-name">{att.file.name}</span>
+              ) : (
+                <img src={att.dataUrl} alt="" />
+              )}
               <button
                 className="ctb-chip-x"
                 type="button"
@@ -214,7 +227,7 @@ export default function Composer({
       </div>
       {dragOver && (
         <div className="composer-drop-overlay" aria-hidden="true">
-          Drop image to attach
+          Drop to attach
         </div>
       )}
     </div>

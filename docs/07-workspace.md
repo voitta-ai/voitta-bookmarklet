@@ -43,3 +43,15 @@ User settings (`settings.json`) live at `~/.config/voitta-bookmarklet/settings.j
 ## Uploads
 
 File attachments from Chainlit messages are stored at `~/Library/Application Support/Voitta Bookmarklet/backend/uploads/` and served at `/api/uploads/`.
+
+### What the chat accepts
+
+The attach button, drag and drop, and the file picker take images, text files (`.md`, `.txt`, `.csv`, `.json`, `.yaml`, `.xml`, `.html`, `.log` and similar), PDFs and zip archives. Pasting from the clipboard takes images only.
+
+With an API provider (`backend/app/services/chat_attachments.py`):
+
+- Images are sent to the model inline, as before.
+- Every other file is stored as a `python_storage` snapshot of kind `chat_upload`, so `list_data` lists it and a script opens it with `ctx.file(handle)`.
+- The model also gets a text block for each file: the contents of a text file, the text of a PDF (extracted with `pypdf`; a scanned PDF has none), or the member list of a zip (nothing is extracted). Inline text stops after 100,000 characters per file, and the block says where the full file is.
+
+With the Claude subscription provider, non-image files are copied into the project's `uploads/attachments/` and the engine gets their paths.

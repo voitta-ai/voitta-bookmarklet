@@ -114,6 +114,20 @@
   object-fit: cover;
   display: block;
 }
+.ctb-chip-file {
+  width: auto;
+  max-width: 140px;
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  overflow: visible;
+}
+.ctb-chip-name {
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .ctb-chip-x {
   position: absolute;
   top: -4px;
