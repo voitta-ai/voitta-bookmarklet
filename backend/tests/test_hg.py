@@ -354,6 +354,31 @@ def test_landing_has_both_bookmarklets_draggable_and_copyable(hg):
     assert "/bridge'" in _html.unescape(links["bm-enhanced"])
 
 
+def test_hg_console_paste_is_the_third_way_in(hg, tmp_path, monkeypatch):
+    """For setups where the page forbids eval: the Enhanced flow as literal source to paste."""
+    from app import config
+
+    (tmp_path / "hg-panel.js").write_text('(function(){"use strict";window.__m="PANEL-BODY"})();')
+    monkeypatch.setattr(config, "FRONTEND_DIST", tmp_path)
+    r = hg.get("/bridge/paste.js")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("application/javascript")
+    paste = r.text
+    assert "PANEL-BODY" in paste and "://hg.voitta.ai';" in paste
+    assert "window.__voittaHgBase = window.__voittaBackendOrigin;" in paste
+    assert "if(window.__voittaHg){window.__voittaHg.show();" in paste  # pasted again: just show
+    # nothing is evaluated from a string, and neither the widget nor the panel is fetched
+    assert "(0, eval)" not in paste and "(0,eval)" not in paste and "new Function" not in paste
+    assert 'BACKEND + "/widget.js"' not in paste and 'BACKEND + "/hg/panel.js"' not in paste
+    assert "window.__voittaPasteWidget();" in paste and "'Voitta: " not in paste
+
+    page = hg.get("/")
+    assert 'data-paste="/bridge/paste.js"' in page.text and 'id="i-con"' in page.text
+    assert "connect-src 'self'" in page.headers["content-security-policy"]  # the Copy button's fetch
+
+    monkeypatch.setattr(config, "FRONTEND_DIST", tmp_path / "missing")
+    assert hg.get("/bridge/paste.js").status_code == 503
+
+
 def test_hg_bridge_serves_the_hg_panel_without_site_approval(hg):
     relay = hg.get("/bridge/relay.js").text
     boot = hg.get("/bridge/boot.js").text

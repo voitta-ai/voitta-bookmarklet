@@ -302,7 +302,7 @@ function Panel({ onHide }: { onHide: () => void }) {
         <a className="hbtn" href={`${BASE}/docs`} target="_blank" rel="noopener">
           Docs ↗
         </a>
-        <button type="button" className="hbtn" aria-label="Hide" title="Hide (click the bookmark to show)" onClick={onHide}>
+        <button type="button" className="hbtn" aria-label="Hide" title="Hide (the 🦔 Hedgehog button on the page brings it back)" onClick={onHide}>
           –
         </button>
       </header>

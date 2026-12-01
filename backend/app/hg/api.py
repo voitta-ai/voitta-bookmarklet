@@ -90,7 +90,8 @@ app = FastAPI(
     description=(
         "Trade and read your Hedgehog Camp (StockTrak) account from scripts, Claude Code and other tools.\n\n"
         "**How it works:** open app.stocktrak.com, click the Hedgehog bookmarklet from "
-        "[hg.voitta.ai](/). The panel shows your API key. Every call runs in that StockTrak tab, so keep "
+        "[hg.voitta.ai](/) (that page also has a console paste for setups that block bookmarks). "
+        "The panel shows your API key. Every call runs in that StockTrak tab, so keep "
         "it open and logged in.\n\n"
         "**Auth:** `Authorization: Bearer hgk_…`.\n\n"
         "**Errors** are always `{\"error\": {\"code\", \"message\", \"hint\"?, \"retryable\"}}`. "
@@ -260,6 +261,16 @@ async def hg_bridge_relay():
 async def hg_bridge_boot():
     return Response(_hg_boot_js(), media_type="application/javascript", headers={"Cache-Control": "no-store"})
 
+
+@app.get("/bridge/paste.js", include_in_schema=False)
+async def hg_bridge_paste(request: Request):
+    """The console paste (see console_paste), for the Copy button on the landing page. Public like
+    panel.js: it is the panel plus the bridge's page-side code; the key is minted in the browser."""
+    text = console_paste(_public_base(request))
+    if text is None:
+        return Response("console.error('Hedgehog panel not built');", media_type="application/javascript",
+                        status_code=503)
+    return Response(text, media_type="application/javascript", headers={"Cache-Control": "no-store"})
 
 # ── /v1: status ──────────────────────────────────────────────────────────
 
@@ -515,6 +526,28 @@ def bridge_bookmarklet(base: str) -> str:
     return js.replace("javascript:(()=>{", "javascript:(()=>{if(window.__voittaHg){window.__voittaHg.show();return}", 1)
 
 
+def console_paste(base: str) -> str | None:
+    """Console paste (setups where the page forbids eval, so both bookmarks are refused): the
+    Enhanced flow with the boot code and the panel as literal source, to paste into the Developer
+    Tools console on StockTrak. None when the panel is not built."""
+    from app.bookmarklets import console_paste as main_paste
+    from app.bridge import _BOOT_INLINE_JS
+
+    p = _panel_path()
+    if not p.is_file():
+        return None
+    boot = "window.__voittaHgBase = window.__voittaBackendOrigin;\n" + _BOOT_INLINE_JS
+    js = main_paste(base, boot, p.read_text(encoding="utf-8"))
+    head, opener, tail = js.rpartition("(()=>{")
+    assert opener and tail.startswith("const B="), "console paste changed: update the hg patch"
+    # Pasted again while the panel is up: just show it. And speak as Hedgehog.
+    tail = "if(window.__voittaHg){window.__voittaHg.show();return 'Hedgehog: the panel is already on this page';}" + tail
+    tail = tail.replace("'Voitta: ", "'Hedgehog: ")
+    head = head.replace("/* Voitta console paste, for pages that block the bookmarklets.",
+                        "/* Hedgehog console paste, for setups that block both bookmarks.", 1)
+    return head + opener + tail
+
+
 _LANDING = Path(__file__).with_name("landing.html")
 _LOGO = Path(__file__).with_name("logo.png")
 _FAVICON = Path(__file__).with_name("favicon.png")
@@ -545,5 +578,6 @@ async def landing(request: Request):
     return HTMLResponse(doc, headers={
         "Cache-Control": "no-store", "X-Frame-Options": "DENY",
         "Content-Security-Policy": ("default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
-                                    "img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"),
+                                    # connect-src: the Copy button fetches /bridge/paste.js
+                                    "img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"),
     })

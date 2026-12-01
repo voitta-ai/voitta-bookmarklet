@@ -55,6 +55,8 @@ a.bm{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;padding:5
  color:var(--ink);font-weight:600;font-size:13px;cursor:grab;background:#fff;box-shadow:0 1px 0 rgba(191,74,28,.25);text-decoration:none}
 a.bm:hover{background:var(--clayw);text-decoration:none} a.bm:active{cursor:grabbing}
 a.bm.enh{border-style:dashed}
+span.bm{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;padding:5px 13px 5px 9px;border:1.5px dotted var(--clay);border-radius:99px;
+ color:var(--ink);font-weight:600;font-size:13px;background:#fff}
 .btn{font:600 12px var(--sans);color:var(--ink2);background:#fff;border:1px solid var(--rule);border-radius:7px;padding:3px 10px;cursor:pointer}
 .btn:hover{border-color:var(--clay);color:var(--clayd)}
 #tip{font-size:13px;color:var(--clayd);background:var(--clayw);border-radius:8px;padding:6px 12px;margin:-6px 0 14px}
@@ -131,6 +133,19 @@ svg.anim *{animation-iteration-count:infinite;animation-fill-mode:both;animation
 .a-mgr .dn{animation-name:mDn;opacity:0} @keyframes mDn{0%,70%{opacity:0}71%,75%{opacity:1}76%,100%{opacity:0}}
 .a-mgr .new{animation-name:mNew} @keyframes mNew{0%,76%{opacity:0}79%,100%{opacity:1}}
 .a-mgr .glow{animation-name:mGlow;opacity:0} @keyframes mGlow{0%,76%{opacity:0}79%{opacity:1}96%,100%{opacity:0}}
+/* 2b console paste: 10s */
+.a-con *{animation-duration:10s}
+.a-con .cur{animation-name:nCur;transform:translate(250px,206px)}
+@keyframes nCur{0%{transform:translate(250px,120px);animation-timing-function:ease-in-out}9%,100%{transform:translate(250px,206px)}}
+.a-con .kv{animation-name:nKv;opacity:0} @keyframes nKv{0%,13%{opacity:0}14%,21%{opacity:1}23%,100%{opacity:0}}
+.a-con .code{animation-name:nCode} @keyframes nCode{0%,17%{opacity:0}18%,100%{opacity:1}}
+.a-con .ke{animation-name:nKe;opacity:0} @keyframes nKe{0%,27%{opacity:0}28%,34%{opacity:1}36%,100%{opacity:0}}
+.a-con .out{animation-name:nOut} @keyframes nOut{0%,33%{opacity:0}34%,100%{opacity:1}}
+.a-con .pop{animation-name:nPop;transform-box:fill-box;transform-origin:center}
+@keyframes nPop{0%,39%{opacity:0;transform:scale(.9)}43%,100%{opacity:1;transform:scale(1)}}
+.a-con .pw{animation-name:nPw;opacity:0} @keyframes nPw{0%,61%{opacity:1}62%,100%{opacity:0}}
+.a-con .pr{animation-name:nPr} @keyframes nPr{0%,61%{opacity:0}62%,100%{opacity:1}}
+.a-con .pnl{animation-name:nPnl} @keyframes nPnl{0%,57%{transform:translateX(130px);animation-timing-function:cubic-bezier(.2,.8,.2,1)}66%,100%{transform:translateX(0)}}
 /* 3 Claude Desktop: 9s */
 .a-cd *{animation-duration:9s}
 .a-cd .cur{animation-name:cCur;transform:translate(370px,214px)}
@@ -212,20 +227,23 @@ svg.anim *{animation-iteration-count:infinite;animation-fill-mode:both;animation
 
 <!-- ─────────────── install ─────────────── -->
 <section id="install">
- <div class="sh"><span class="num">1</span><h2>Add the Hedgehog bookmark</h2><span class="sub">once per browser</span></div>
+ <div class="sh"><span class="num">1</span><h2>Add the Hedgehog bookmark</h2><span class="sub">once per browser · three ways, try them in this order</span></div>
  <div class="bms">
   <div class="bm-row"><a id=bm-regular class="bm" href="{{BM_REGULAR}}" draggable="true" title="Drag me to your bookmarks bar">🦔 Hedgehog</a>
    <span class="what"><b>Regular setup.</b> Start here; it works for most people.</span><button type="button" class="btn" data-copy=bm-regular>Copy</button></div>
   <div class="bm-row"><a id=bm-enhanced class="bm enh" href="{{BM_ENHANCED}}" draggable="true" title="Drag me to your bookmarks bar">🦔 Hedgehog (Enhanced)</a>
    <span class="what"><b>Enhanced setup.</b> For a restrictive setup: if clicking Regular does nothing (the error shows only in the browser's Developer Tools, under Console), use this one. It opens a small helper window; keep it open.</span><button type="button" class="btn" data-copy=bm-enhanced>Copy</button></div>
+  <div class="bm-row"><span class="bm con">⌨ Console paste</span>
+   <span class="what"><b>No bookmark.</b> For the most restrictive setup: if the Enhanced helper window says “This page blocks the assistant”, copy this code and paste it into the browser's Developer Tools console on StockTrak.</span><button type="button" class="btn" data-paste="/bridge/paste.js">Copy</button></div>
  </div>
  <div id="tip" hidden>Clicking it here does nothing. Drag it to your bookmarks bar (or Copy it into a new bookmark), then click it on app.stocktrak.com.</div>
 
  <div class="grid">
   <div>
    <div class="tabs" role="tablist" data-tabs="install">
-    <button type="button" role="tab" aria-selected="true" aria-controls="i-drag" id="t-drag">Drag to the bookmarks bar</button>
-    <button type="button" role="tab" aria-selected="false" aria-controls="i-mgr" id="t-mgr">Add in the bookmark manager</button>
+    <button type="button" role="tab" aria-selected="true" aria-controls="i-drag" id="t-drag">Drag to the bar</button>
+    <button type="button" role="tab" aria-selected="false" aria-controls="i-mgr" id="t-mgr">Bookmark manager</button>
+    <button type="button" role="tab" aria-selected="false" aria-controls="i-con" id="t-con">Console paste</button>
    </div>
    <div class="panel" id="i-drag" role="tabpanel" aria-labelledby="t-drag">
     <ol class="steps">
@@ -242,7 +260,16 @@ svg.anim *{animation-iteration-count:infinite;animation-fill-mode:both;animation
     </ol>
     <p class="note">Safari has no “add” button: bookmark any page with <kbd>⌘D</kbd>, then right-click it, choose <b>Edit Address</b> and paste.</p>
    </div>
-   <table class="keys" aria-label="Keyboard shortcuts">
+   <div class="panel" id="i-con" role="tabpanel" aria-labelledby="t-con" hidden>
+    <ol class="steps">
+     <li>Open <a href="https://app.stocktrak.com">app.stocktrak.com</a> and log in.</li>
+     <li>Open the Developer Tools console there: <kbd>⌥⌘J</kbd> or <kbd>Ctrl ⇧ J</kbd> in Chrome and Edge, <kbd>⌥⌘K</kbd> or <kbd>Ctrl ⇧ K</kbd> in Firefox, <kbd>⌥⌘C</kbd> in Safari.</li>
+     <li>Click <b>Copy</b> in the <b>Console paste</b> row above, paste into the console and press <kbd>Enter</kbd>.</li>
+     <li>A small helper window opens; keep it open. The Hedgehog panel appears and shows your key.</li>
+    </ol>
+    <p class="note">Chrome may first ask you to type <code>allow pasting</code>. The paste lasts until the page reloads; after that, paste again. Use this only if both bookmarks fail.</p>
+   </div>
+   <table class="keys" aria-label="Keyboard shortcuts" data-not-for="i-con">
     <thead><tr><th>Browser</th><th>Show bookmarks bar</th><th>Bookmark manager</th></tr></thead>
     <tbody>
      <tr><td>Chrome</td><td><kbd>⇧⌘B</kbd> or <kbd>Ctrl ⇧ B</kbd></td><td><kbd>⌥⌘B</kbd> or <kbd>Ctrl ⇧ O</kbd></td></tr>
@@ -318,6 +345,65 @@ svg.anim *{animation-iteration-count:infinite;animation-fill-mode:both;animation
      <rect x="264" y="195" width="46" height="20" rx="10" fill="#1a73e8"/><rect class="dn" x="264" y="195" width="46" height="20" rx="10" fill="#0b47a8"/><text x="276" y="208" class="w b">Save</text></g>
     <use class="cur" href="#cur" width="14" height="20"/>
    </svg>
+   <!-- console paste -->
+   <svg class="anim a-con" data-for="i-con" viewBox="0 0 420 250" role="img" aria-label="On StockTrak, the code is pasted into the Developer Tools console; a small helper window opens and the Hedgehog panel appears." hidden>
+    <rect width="420" height="250" rx="9" fill="#fff"/>
+    <path d="M0 9a9 9 0 0 1 9-9h402a9 9 0 0 1 9 9v19H0z" fill="#e6e9ee"/>
+    <use href="#lights" x="10" y="9" width="40" height="10"/>
+    <path d="M62 28v-14a6 6 0 0 1 6-6h112a6 6 0 0 1 6 6v14z" fill="#fff"/>
+    <circle cx="75" cy="18" r="4.5" fill="#2f9e5a"/><text x="85" y="21">StockTrak</text><text x="172" y="21" class="g">×</text>
+    <text x="11" y="43" class="g" style="font-size:12px">←</text><text x="28" y="43" class="g" style="font-size:12px">→</text><text x="45" y="43" class="g" style="font-size:12px">↻</text>
+    <rect x="64" y="32" width="318" height="16" rx="8" fill="#f1f3f5"/><text x="76" y="43.3" style="font-size:8.6px">app.stocktrak.com/portfolio</text><text x="401" y="44" class="g b" style="font-size:12px">⋮</text>
+    <!-- the StockTrak page -->
+    <rect x="0" y="52" width="420" height="106" fill="#f6f8fa"/>
+    <rect x="0" y="52" width="420" height="17" fill="#17324d"/>
+    <text x="12" y="64" class="w b" style="font-size:9.5px">StockTrak</text>
+    <text x="78" y="64" class="w" style="font-size:8px">Portfolio</text><text x="122" y="64" style="font-size:8px;fill:#9fb3c8">Trade</text><text x="154" y="64" style="font-size:8px;fill:#9fb3c8">Research</text>
+    <text x="14" y="84" class="b" style="font-size:10px">Portfolio summary</text>
+    <rect x="14" y="91" width="122" height="30" rx="5" fill="#fff" stroke="#e3e6ea"/><text x="22" y="102" class="g" style="font-size:7.4px">Portfolio value</text><text x="22" y="115" class="b" style="font-size:10px">$1,043,210</text>
+    <rect x="149" y="91" width="122" height="30" rx="5" fill="#fff" stroke="#e3e6ea"/><text x="157" y="102" class="g" style="font-size:7.4px">Buying power</text><text x="157" y="115" class="b" style="font-size:10px">$1,934,210</text>
+    <rect x="284" y="91" width="122" height="30" rx="5" fill="#fff" stroke="#e3e6ea"/><text x="292" y="102" class="g" style="font-size:7.4px">Cash</text><text x="292" y="115" class="b" style="font-size:10px">$412,880</text>
+    <rect x="14" y="129" width="392" height="6" rx="3" fill="#e3e6ea"/><rect x="14" y="141" width="300" height="6" rx="3" fill="#e9ecef"/>
+    <!-- the Hedgehog panel, on the page -->
+    <g class="pnl">
+     <g class="sh0"><rect x="300" y="52" width="120" height="106" fill="#0f1115"/></g>
+     <text x="307" y="65.5" class="b" style="font-size:8px;fill:#e6e6e8">🦔 Hedgehog API</text><circle cx="390" cy="62.5" r="2.8" fill="#4ade80"/>
+     <line x1="300" y1="72.5" x2="420" y2="72.5" stroke="#2a2f3a"/>
+     <text x="307" y="85" style="font-size:6px;fill:#8b93a3;letter-spacing:.5px">YOUR API KEY</text>
+     <rect x="307" y="89" width="106" height="14" rx="3.5" fill="#161922" stroke="#2a2f3a"/><text class="m" x="312" y="98.8" style="font-size:6.8px;fill:#e6e6e8">hgk_••••••••••••</text>
+     <text x="307" y="118" style="font-size:7.2px;fill:#e6e6e8">Allow trading</text><rect x="393" y="110.5" width="20" height="11" rx="5.5" fill="#f1f5f9"/><circle cx="407.5" cy="116" r="4.2" fill="#0f1115"/>
+     <text x="307" y="134" style="font-size:7.2px;fill:#e6e6e8">Keep session alive</text><rect x="393" y="126.5" width="20" height="11" rx="5.5" fill="#f1f5f9"/><circle cx="407.5" cy="132" r="4.2" fill="#0f1115"/>
+    </g>
+    <!-- Developer Tools, docked at the bottom -->
+    <line x1="0" y1="158.5" x2="420" y2="158.5" stroke="#cfd4da"/>
+    <path d="M0 159h420v82a9 9 0 0 1-9 9H9a9 9 0 0 1-9-9z" fill="#fff"/>
+    <rect x="0" y="159" width="420" height="16" fill="#f1f3f4"/>
+    <text x="10" y="170" class="g" style="font-size:8px">Elements</text><text x="56" y="170" class="b" style="font-size:8px;fill:#1a73e8">Console</text><text x="98" y="170" class="g" style="font-size:8px">Sources</text><text x="138" y="170" class="g" style="font-size:8px">Network</text>
+    <rect x="54" y="173.5" width="34" height="1.5" fill="#1a73e8"/><text x="404" y="170" class="g" style="font-size:9px">×</text>
+    <line x1="0" y1="175.5" x2="420" y2="175.5" stroke="#e3e6ea"/>
+    <text x="8" y="189" class="m b" style="fill:#1a73e8">›</text>
+    <g class="code">
+     <text class="m" x="18" y="189" style="fill:#7b8494">/* Hedgehog console paste, for setups that block both bookmarks… */</text>
+     <text class="m" x="18" y="200">window.__voittaPasteWidget = <tspan style="fill:#a626a4">function</tspan> () {</text>
+     <text class="m" x="18" y="211" style="fill:#7b8494">  … the whole panel, about 0.2 MB …</text>
+     <text class="m" x="18" y="222">})();</text>
+    </g>
+    <g class="out"><line x1="0" y1="227.5" x2="420" y2="227.5" stroke="#eef1f5"/><text x="8" y="239" class="m" style="fill:#9aa3b2">‹</text>
+     <text class="m" x="18" y="239" style="fill:#c0392b">'Hedgehog: starting through the bridge window…'</text></g>
+    <g class="kv"><rect x="336" y="180" width="34" height="15" rx="4" fill="#15192b"/><text x="344" y="190.5" class="w b" style="font-size:8.5px">⌘ V</text></g>
+    <g class="ke"><rect x="336" y="180" width="44" height="15" rx="4" fill="#15192b"/><text x="343" y="190.5" class="w b" style="font-size:8.5px">↵ Enter</text></g>
+    <!-- the helper window -->
+    <g class="pop">
+     <g class="sh0"><rect x="22" y="74" width="158" height="74" rx="7" fill="#fff"/></g>
+     <path d="M22 81a7 7 0 0 1 7-7h144a7 7 0 0 1 7 7v10H22z" fill="#eceef1"/>
+     <use href="#lights" x="28" y="78.5" width="32" height="8"/><text x="72" y="86" class="g" style="font-size:7.4px">hg.voitta.ai/bridge</text>
+     <text x="32" y="106" class="b" style="font-size:9.5px">Hedgehog bridge</text>
+     <circle class="pw" cx="35" cy="118.5" r="3" fill="#f5b942"/><text class="pw" x="43" y="121.5" style="font-size:7.6px">Connected. Loading the assistant…</text>
+     <circle class="pr" cx="35" cy="118.5" r="3" fill="#22c55e"/><text class="pr" x="43" y="121.5" style="font-size:7.6px">Running on app.stocktrak.com.</text>
+     <text x="32" y="138" class="g" style="font-size:7.4px">Keep this window open.</text>
+    </g>
+    <use class="cur" href="#cur" width="14" height="20"/>
+   </svg>
   </div>
  </div>
 </section>
@@ -334,6 +420,7 @@ svg.anim *{animation-iteration-count:infinite;animation-fill-mode:both;animation
    </ol>
    <p class="note">The API works only while this tab is open and logged in. You can hide the panel with <b>–</b>; it keeps working, and a click on the bookmark brings it back.</p>
    <p class="note">With the Enhanced bookmark, a small helper window opens first. Keep it open too.</p>
+   <p class="note">With the console paste there is no bookmark to click: paste the code in the console again instead.</p>
   </div>
   <div>
    <svg class="anim a-open" viewBox="0 0 420 250" role="img" aria-label="On StockTrak, the Hedgehog bookmark is clicked and the Hedgehog panel slides in on the right, showing the API key.">
@@ -586,6 +673,7 @@ print(requests.post("{{BASE}}/v1/orders", headers=H, json=order).json())</pre></
         x.tabIndex = on ? 0 : -1;
         document.getElementById(id).hidden = !on;
         var a = document.querySelector('svg[data-for="' + id + '"]'); if (a) a.toggleAttribute('hidden', !on);
+        document.querySelectorAll('[data-not-for="' + id + '"]').forEach(function (el) { el.hidden = on; });
       });
     }
     tabs.forEach(function (t, i) {
@@ -608,6 +696,22 @@ print(requests.post("{{BASE}}/v1/orders", headers=H, json=order).json())</pre></
   });
   document.querySelectorAll('[data-copy-text]').forEach(function (b) {
     b.addEventListener('click', function () { put(b, document.getElementById(b.dataset.copyText).textContent); });
+  });
+  // The console paste is the whole panel, so it is fetched on click. Handing the clipboard a
+  // promise keeps the click's permission while it downloads; older browsers get the text after.
+  document.querySelectorAll('[data-paste]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var text = fetch(b.dataset.paste).then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.text();
+      });
+      var ok = function () { flash(b, 'Copied'); }, bad = function () { flash(b, 'Could not copy'); };
+      var late = function () { text.then(function (t) { return navigator.clipboard.writeText(t); }).then(ok, bad); };
+      try {
+        var blob = text.then(function (t) { return new Blob([t], { type: 'text/plain' }); });
+        navigator.clipboard.write([new ClipboardItem({ 'text/plain': blob })]).then(ok, late);
+      } catch (e) { late(); }
+    });
   });
   // a bookmark clicked here does nothing useful: say what to do instead
   document.querySelectorAll('a.bm').forEach(function (a) {

@@ -152,7 +152,7 @@ _RELAY_JS = r"""(function () {
       if (e.origin === "null") {     // an error page, a local file or a sandboxed page: nothing to pin
         show("bad", "This page cannot use the assistant",
           "The page that opened this window has no web address of its own (a browser error page, a local " +
-          "file or a sandboxed page). Open the real site and click the bookmark there.");
+          "file or a sandboxed page). Open the real site and start the assistant there.");
         return;
       }
       openerOrigin = e.origin;       // pin to the page that opened us (browser-verified)
@@ -266,19 +266,20 @@ _RELAY_JS = r"""(function () {
   function blocked(sure) {
     show("bad", "This page blocks the assistant",
       hostName() + (sure ? " has" : " most likely has") + " a security policy (CSP) that forbids running scripts " +
-      "like this one, so the assistant cannot start there. Your setup is fine. The page's Developer Tools " +
-      "console shows the exact rule.");
+      "like this one, so the bookmark cannot start the assistant there. Your setup is fine. Use the console " +
+      "paste instead: copy it from the page where you got this bookmark and paste it into this page's " +
+      "Developer Tools console.");
   }
   function notStarted() {
     show("bad", "The assistant did not start",
       "The page at " + hostName() + " ran the loader, but the assistant did not start. Its Developer Tools " +
-      "console shows why. Reload the page and click the bookmark again.");
+      "console shows why. Reload the page and start it again.");
   }
   function onBooted(d) {
     clearTimeout(watchdog);
     if (d.again) {
       show("ok", TITLE, "The assistant was already started on this page. If it does not respond, reload the " +
-        "page and click the bookmark again.");
+        "page and start it again.");
       return;
     }
     show("ok", TITLE, "Connected. Starting the assistant on " + hostName() + "…");
@@ -308,7 +309,7 @@ _RELAY_JS = r"""(function () {
     }).catch(function (err) {
       show("bad", "Could not load the assistant",
         "This window could not get the assistant from the server (" + (err && err.message || err) +
-        "). Check that Voitta is running, then click the bookmark again.");
+        "). Check that Voitta is running, then start it again.");
     });
   }
 
