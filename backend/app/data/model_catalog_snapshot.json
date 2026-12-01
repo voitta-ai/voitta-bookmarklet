@@ -52,6 +52,18 @@
       "anthropic/claude-haiku-5.5"
     ]
   },
+  "nvidia": {
+    "default": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+    "models": [
+      "nvidia/nemotron-3.5-super-vl-120b-a12b",
+      "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "nvidia/nemotron-3-ultra-550b-a55b",
+      "mistralai/mistral-large-4-1t-a52b",
+      "moonshotai/kimi-k3.1-pro",
+      "z-ai/glm-5.3-flash",
+      "minimaxai/minimax-m3.1-flash"
+    ]
+  },
   "claude_code": {
     "default": "claude-opus-5",
     "models": [

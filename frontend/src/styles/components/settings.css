@@ -21,6 +21,7 @@
 .view-settings input[type="password"],
 .view-settings input[type="url"],
 .view-settings input[type="text"],
+.view-settings input[type="search"],
 .view-settings input[type="number"],
 .view-settings input[type="file"],
 .view-settings select,
