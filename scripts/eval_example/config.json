@@ -1,0 +1,42 @@
+{
+  "backend": "http://127.0.0.1:12368",
+  "token_env": "VOITTA_EVAL_TOKEN",
+  "provider": "openrouter",
+  "models": [
+    "x-ai/grok-4.7",
+    "qwen/qwen3.8-max-prime",
+    "moonshotai/kimi-k3",
+    "mistralai/mistral-large-4-0",
+    "google/gemini-4-carbon",
+    "deepseek/deepseek-v4-pro-0813"
+  ],
+  "page": "page.html",
+  "page_port": 12378,
+  "timeout_s": 300,
+  "concurrency": 2,
+  "out_dir": "results",
+  "probes": [
+    {
+      "id": "page-vs-notes",
+      "turns": [
+        {
+          "input": "Read the page you're on and the attached notes. List every point where they disagree, one bullet each.",
+          "attachments": [
+            "notes.md"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "title-then-save",
+      "turns": [
+        {
+          "input": "What is the title of the page you're on?"
+        },
+        {
+          "input": "Save a one-line summary of the page to the sandbox."
+        }
+      ]
+    }
+  ]
+}

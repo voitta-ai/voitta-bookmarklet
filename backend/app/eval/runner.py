@@ -3,16 +3,20 @@
 from __future__ import annotations
 
 import asyncio
+import base64
+import binascii
 import hashlib
 import importlib
 import json
 import logging
+import mimetypes
 import shutil
 import time
 import tomllib
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -391,9 +395,52 @@ def _dispatcher(session: EvalSession, trace: Trace):
     return dispatch
 
 
+@dataclass
+class TurnAttachment:
+    name: str
+    mime: str
+    data: bytes
+
+
+def _decode_attachments(raw: list[dict[str, Any]]) -> list[TurnAttachment]:
+    out: list[TurnAttachment] = []
+    for a in raw:
+        name = str(a.get("name") or "attachment")
+        try:
+            data = base64.b64decode(a.get("content_b64") or "", validate=True)
+        except (binascii.Error, ValueError) as exc:
+            raise EvalError(422, f"attachment {name!r}: content_b64 is not valid base64") from exc
+        mime = a.get("mime") or mimetypes.guess_type(name)[0] or "application/octet-stream"
+        out.append(TurnAttachment(name=name, mime=mime, data=data))
+    return out
+
+
+def _attachment_blocks(attachments: list[TurnAttachment]) -> list[dict[str, Any]]:
+    """Content blocks for a turn's attachments, as the chat builds them:
+    images inline, other files as text blocks (app.services.chat_attachments),
+    never stored in the operator's workspace."""
+    from app.services.chat_attachments import file_blocks
+
+    blocks: list[dict[str, Any]] = []
+    others = []
+    for a in attachments:
+        if a.mime.startswith("image/"):
+            blocks.append({"type": "image", "source": {
+                "type": "base64", "media_type": a.mime,
+                "data": base64.b64encode(a.data).decode("ascii")}})
+        else:
+            others.append(SimpleNamespace(name=a.name, mime=a.mime, path=None, content=a.data))
+    file_content, skipped = file_blocks(others, store=False)
+    if skipped:
+        raise EvalError(422, f"could not read attachment(s): {', '.join(skipped)}")
+    blocks.extend(file_content)
+    return blocks
+
+
 async def start_turn(
     session: EvalSession, *, input_text: str, probe_id: str, idempotency_key: str,
     parent_run_id: str | None, timeout_s: int | None,
+    attachments: list[dict[str, Any]] | None = None,
 ) -> EvalRun:
     existing = session.idempotency.get(idempotency_key)
     if existing is not None:
@@ -401,6 +448,11 @@ async def start_turn(
     if parent_run_id != session.last_run_id:
         raise EvalError(409, f"parent_run_id must be {session.last_run_id!r} "
                              f"(the session's last run), got {parent_run_id!r}")
+    decoded = _decode_attachments(attachments or [])
+    if decoded and session.provider == brain_config.BRAIN_PROVIDER:
+        raise EvalError(400, "attachments are not supported with claude_code: "
+                             "the engine takes text input only")
+    blocks = await asyncio.to_thread(_attachment_blocks, decoded) if decoded else []
 
     run_id = uuid.uuid4().hex
     runs_dir = tenant_dir(session.tenant) / "runs"
@@ -412,13 +464,15 @@ async def start_turn(
     session.idempotency[idempotency_key] = run_id
     session.last_run_id = run_id
     run.task = asyncio.create_task(
-        _execute(session, run, input_text, parent_run_id, timeout_s or DEFAULT_TIMEOUT_S)
+        _execute(session, run, input_text, parent_run_id, timeout_s or DEFAULT_TIMEOUT_S,
+                 decoded, blocks)
     )
     return run
 
 
 async def _execute(session: EvalSession, run: EvalRun, input_text: str,
-                   parent_run_id: str | None, timeout_s: int) -> None:
+                   parent_run_id: str | None, timeout_s: int,
+                   attachments: list[TurnAttachment], blocks: list[dict[str, Any]]) -> None:
     trace = run.trace
     try:
         await session.lock.acquire()  # turns within a session are serialized
@@ -428,22 +482,31 @@ async def _execute(session: EvalSession, run: EvalRun, input_text: str,
                                                  "message": "cancelled before it started"}})
         raise
     try:
-        await _execute_locked(session, run, input_text, parent_run_id, timeout_s)
+        await _execute_locked(session, run, input_text, parent_run_id, timeout_s,
+                              attachments, blocks)
     finally:
         session.lock.release()
 
 
 async def _execute_locked(session: EvalSession, run: EvalRun, input_text: str,
-                          parent_run_id: str | None, timeout_s: int) -> None:
+                          parent_run_id: str | None, timeout_s: int,
+                          attachments: list[TurnAttachment],
+                          blocks: list[dict[str, Any]]) -> None:
     trace = run.trace
     started = {"input": input_text, "parent_run_id": parent_run_id,
                "config": session.config, "timeout_s": timeout_s}
+    if attachments:
+        started["attachments"] = [
+            {"name": a.name, "mime": a.mime, "bytes": len(a.data),
+             "sha256": hashlib.sha256(a.data).hexdigest()}
+            for a in attachments
+        ]
     if session.config.get("system_prompt_source") == "test_override":
         started["system_prompt_override"] = session.system
     trace.emit("run.started", started)
     snapshot = len(session.messages)
     session.messages.append(LlmMessage(role="user",
-                                       content=[{"type": "text", "text": input_text}]))
+                                       content=[*blocks, {"type": "text", "text": input_text}]))
     sink = _TraceSink(trace, session.provider)
     tool_ctx = ToolCtx(
         session_id=f"eval:{session.id}",
@@ -521,6 +584,9 @@ def capabilities() -> dict[str, Any]:
         "provider_rejection": rejection.describe(),
         "controls": {"temperature": "unsupported", "top_p": "unsupported",
                      "seed": "unsupported", "timeout_s": "supported",
+                     "attachments": "optional on POST .../turns: [{name, content_b64, mime?}]; "
+                                    "images are sent inline, other files as text blocks "
+                                    "(text, PDF text, zip listing); not with claude_code",
                      "idempotency_key": "required", "parent_run_id": "required after the first turn",
                      "system_prompt": "optional test-only override on POST /sessions; the session "
                                       "config then carries production=false and "

@@ -503,13 +503,12 @@ async def _run_message_turn(user_msg: cl.Message, email: str | None) -> None:
             other_files.append(el)
     # Text, PDF, zip and other files: stored in python_storage and described
     # to the model as text blocks (app.services.chat_attachments).
+    skipped: list[str] = []
     if other_files:
         from app.services.chat_attachments import file_blocks
 
         file_content, skipped = await asyncio.to_thread(file_blocks, other_files)
         content.extend(file_content)
-        if skipped:
-            await cl.Message(content="ℹ️ Couldn't read attachment(s): " + ", ".join(skipped)).send()
     # An image sent with no text gets no text block: providers reject an empty one.
     if (user_msg.content or "").strip():
         content.append({"type": "text", "text": user_msg.content})
@@ -521,6 +520,8 @@ async def _run_message_turn(user_msg: cl.Message, email: str | None) -> None:
             "and the message has no text. Add a line of text describing what you need."
         )).send()
         return
+    if skipped:
+        await cl.Message(content="ℹ️ Couldn't read attachment(s): " + ", ".join(skipped)).send()
 
     messages.append(LlmMessage(role="user", content=content))
 

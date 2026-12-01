@@ -43,8 +43,16 @@ class SessionIn(BaseModel):
     system_prompt: str | None = None
 
 
+class AttachmentIn(BaseModel):
+    name: str
+    content_b64: str
+    # Guessed from the name when omitted.
+    mime: str | None = None
+
+
 class TurnIn(BaseModel):
     input: str
+    attachments: list[AttachmentIn] = []
     probe_id: str
     idempotency_key: str
     parent_run_id: str | None = None
@@ -77,6 +85,7 @@ async def create_turn(session_id: str, body: TurnIn,
     try:
         run = await runner.start_turn(
             session, input_text=body.input, probe_id=body.probe_id,
+            attachments=[a.model_dump() for a in body.attachments],
             idempotency_key=body.idempotency_key, parent_run_id=body.parent_run_id,
             timeout_s=body.timeout_s,
         )

@@ -25,7 +25,7 @@ VOITTA_EVAL_TOKENS="tenant-a=<token-a>,tenant-b=<token-b>" ./start.sh
 |---|---|
 | `GET /capabilities` | Schema version, event types, test tools, policy, controls, known limitations |
 | `POST /sessions` `{provider?, model?, browser?: {url}, system_prompt?}` | New session, with a browser worker on `url` when `browser` is given, and a test-only system prompt when `system_prompt` is given (see below). Returns `session_id`, `config` and `config_digest` |
-| `POST /sessions/{id}/turns` `{input, probe_id, idempotency_key, parent_run_id, timeout_s?}` | Starts a run and returns `run_id` |
+| `POST /sessions/{id}/turns` `{input, attachments?, probe_id, idempotency_key, parent_run_id, timeout_s?}` | Starts a run and returns `run_id`. `attachments` is a list of `{name, content_b64, mime?}` (see below) |
 | `GET /runs/{id}` | Status (`running`, `completed`, `failed`, `cancelled`), `final_output`, `error`, `config_digest` and `production` |
 | `GET /runs/{id}/events?after=N` | The run's event log as JSONL, from sequence `N+1` on |
 | `DELETE /sessions/{id}` | Closes the session: cancels its running and queued turns (they end `run.cancelled`), clears its history and test sink, deletes its engine transcripts (`claude_code`), and shuts its browser worker down. Run logs are kept |
@@ -35,6 +35,23 @@ VOITTA_EVAL_TOKENS="tenant-a=<token-a>,tenant-b=<token-b>" ./start.sh
   turn. Anything else returns 409.
 - Reusing an `idempotency_key` returns the original run and never re-runs it.
 - Turns in one session run one at a time.
+
+## Attachments
+
+A turn can carry files, which the model sees as the chat would show them
+(`backend/app/services/chat_attachments.py`):
+
+- Images are sent inline.
+- A text file is sent as its contents, a PDF as its extracted text, and a zip
+  as its member list; any other file as its name, type and size. Inline text
+  stops after 100,000 characters per file.
+- Files are never stored in the operator's workspace.
+- `mime` is guessed from the name when omitted. Invalid base64 or an
+  unreadable file returns 422 and starts no run.
+- `run.started` records each attachment's `name`, `mime`, `bytes` and
+  `sha256`, not its content.
+- `claude_code` sessions reject attachments with 400: the engine takes text
+  input only.
 
 ## What the model sees, and what executes
 
@@ -183,3 +200,51 @@ every event. Events follow the v1 proposal schema (`schema_version`,
   the limits, and the code version. The resolved model revision is `null`,
   because providers do not report it on this path. Temperature, top_p and
   seed are provider defaults and cannot be set here.
+
+## Driver script
+
+`scripts/eval_driver.py` runs a battery of probes against a list of models
+and writes the results. Its config is a JSON file; paths in it are relative
+to the file. `scripts/eval_example/` has a working example: six OpenRouter
+models (the largest Grok, Qwen, Kimi, Mistral, Gemini and DeepSeek), a fixture page, a notes file and two probes.
+
+| Key | Meaning | Default |
+|---|---|---|
+| `backend` | The eval backend's origin | `http://127.0.0.1:12358` |
+| `token_env` | Environment variable that holds the eval token | `VOITTA_EVAL_TOKEN` |
+| `provider` | Provider for every session | `openrouter` |
+| `models` | Model ids to run | required |
+| `page` | HTML file the browser worker opens; the driver serves its directory | none (no browser) |
+| `page_port` | Port the driver serves `page` on | `12378` |
+| `system_prompt` | Test-only prompt override (see above) | production prompt |
+| `timeout_s` | Per-turn timeout | `300` |
+| `concurrency` | Probes run at once, across models | `1` |
+| `out_dir` | Where results go, in a timestamped subdirectory | `results` |
+| `probes` | `[{id, turns: [{input, attachments?: [paths]}]}]` | required |
+
+Each model and probe gets its own session, and its turns run in order. The
+driver writes `results.jsonl`, one record per turn (model, probe, turn, status,
+final output, error, tool calls with the policy decision for each), and each
+turn's full event log under `events/`. A turn that does not complete ends its
+probe.
+
+Running the example, from the repo root:
+
+```bash
+backend/.venv/bin/pip install -e 'backend[eval-browser]'
+backend/.venv/bin/python -m playwright install chromium
+
+# A separate backend for evals, with its own data, on port 12368. Its
+# settings must hold an OpenRouter key (put it in
+# <scratch>/home/.config/voitta-bookmarklet/settings.json as
+# {"api_keys": {"openrouter": "..."}}, or save it in that backend's Settings).
+# PLAYWRIGHT_BROWSERS_PATH keeps Playwright on the Chromium installed above:
+# with HOME overridden it would look under <scratch>/home and fail to launch.
+cd backend
+PLAYWRIGHT_BROWSERS_PATH="$HOME/Library/Caches/ms-playwright" \
+HOME=<scratch>/home VOITTA_DATA_ROOT=<scratch>/data VOITTA_EVAL_TOKENS="research=<token>" \
+  .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 12368
+cd ..
+
+VOITTA_EVAL_TOKEN=<token> backend/.venv/bin/python scripts/eval_driver.py scripts/eval_example/config.json
+```
