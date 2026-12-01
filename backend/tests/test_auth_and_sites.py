@@ -370,3 +370,26 @@ def test_bridge_window_cannot_be_framed_and_asks_before_boot(desktop):
     # the approval check runs before the assistant is sent to the page
     assert "approveThenBoot" in relay and "/api/auth/sites/status" in relay
     assert relay.index("approveThenBoot()") < relay.index("function sendBoot")
+
+
+def test_bridge_window_reports_what_happened_after_boot(desktop):
+    """The window must not sit on "loading" for ever: the page reports back, and silence has a deadline."""
+    from app.bookmarklets import bridge_bookmarklet
+
+    relay = desktop.get("/bridge/relay.js").text
+    boot = desktop.get("/bridge/boot.js").text
+    # the page's reports are handled, and only after the opener's origin is pinned
+    pinned = relay.index("if (!openerOrigin || e.origin !== openerOrigin) return;")
+    for report in ('d.t === "booted"', 'd.t === "mounted"', 'd.t === "boot-failed"'):
+        assert relay.index(report) > pinned
+    # silence after the boot code is handed over ends in a verdict
+    assert "setTimeout(function () { blocked(false); }, BOOT_WAIT_MS)" in relay
+    assert "This page blocks the assistant" in relay and "The assistant is running on" in relay
+    # nothing the page sends is shown in this window (it is on Voitta's origin): its error only picks a sentence
+    assert "d.error" in relay and "textContent = d.error" not in relay and "+ d.error" not in relay and "+ why" not in relay
+    # the page side sends each report
+    assert 't: "booted"' in boot and 't: "mounted"' in boot and 't: "boot-failed"' in boot
+    assert boot.index('t: "mounted"') > boot.index("(0, eval)(src);")
+    # a refused eval is reported by the bookmark itself, and still thrown for the page's console
+    bm = bridge_bookmarklet("https://voitta.test")
+    assert "catch(x){p.postMessage({v:'voitta-bridge',t:'boot-failed',stage:'eval',error:String(x)},B);throw x;}" in bm

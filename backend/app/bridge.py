@@ -74,6 +74,7 @@ _BRIDGE_HTML = """<!doctype html>
     height:100%;text-align:center;padding:24px;box-sizing:border-box}
   .dot{width:10px;height:10px;border-radius:50%;background:#f59e0b;margin-bottom:14px}
   .dot.ok{background:#22c55e}
+  .dot.bad{background:#ef4444}
   h1{font-size:15px;margin:0 0 6px;color:#e2e8f0}
   p{margin:4px 0;opacity:.75}
   code{color:#93c5fd}
@@ -146,6 +147,12 @@ _RELAY_JS = r"""(function () {
 
     if (d.t === "hello") {
       if (openerOrigin) return;      // already pinned
+      if (e.origin === "null") {     // an error page, a local file or a sandboxed page: nothing to pin
+        show("bad", "This page cannot use the assistant",
+          "The page that opened this window has no web address of its own (a browser error page, a local " +
+          "file or a sandboxed page). Open the real site and click the bookmark there.");
+        return;
+      }
       openerOrigin = e.origin;       // pin to the page that opened us (browser-verified)
       approveThenBoot();
       return;
@@ -154,7 +161,10 @@ _RELAY_JS = r"""(function () {
     // from the pinned origin are accepted.
     if (!openerOrigin || e.origin !== openerOrigin) return;
 
-    if (d.t === "fetch") handleFetch(d);
+    if (d.t === "booted") onBooted(d);
+    else if (d.t === "mounted") onMounted();
+    else if (d.t === "boot-failed") onBootFailed(d);
+    else if (d.t === "fetch") handleFetch(d);
     else if (d.t === "ws-open") handleWsOpen(d);
     else if (d.t === "ws-send") {
       var s = sockets[d.id];
@@ -232,12 +242,71 @@ _RELAY_JS = r"""(function () {
     ws.onerror = function () { toOpener({ v: V, t: "ws-event", id: d.id, event: "error" }); };
   }
 
+  // ---- what this window says -------------------------------------------------
+  // After the boot code is handed over, the page reports back: "booted" (the code ran),
+  // "mounted" (the assistant's script ran) or "boot-failed". A page whose policy forbids eval
+  // never runs the code, and a bookmark saved before these reports existed can't say so, hence
+  // the watchdogs. The page only picks WHICH fixed sentence shows: none of its text is displayed
+  // in this window, which is on Voitta's own origin.
+  var TITLE = document.getElementById("title").textContent;
+  var KEEP = document.getElementById("keep").innerHTML;
+  var BOOT_WAIT_MS = 6000, MOUNT_WAIT_MS = 45000;
+  var watchdog = null, running = false;
+  function hostName() { return openerOrigin.replace(/^https?:\/\//, ""); }
+  function show(kind, title, text) {
+    if (dotEl) dotEl.className = "dot" + (kind ? " " + kind : "");
+    document.getElementById("title").textContent = title;
+    if (statusEl) statusEl.textContent = text;
+    var keep = document.getElementById("keep");
+    if (kind === "bad") keep.textContent = "You can close this window.";
+    else keep.innerHTML = KEEP;
+  }
+  function blocked(sure) {
+    show("bad", "This page blocks the assistant",
+      hostName() + (sure ? " has" : " most likely has") + " a security policy (CSP) that forbids running scripts " +
+      "like this one, so the assistant cannot start there. Your setup is fine. The page's Developer Tools " +
+      "console shows the exact rule.");
+  }
+  function notStarted() {
+    show("bad", "The assistant did not start",
+      "The page at " + hostName() + " ran the loader, but the assistant did not start. Its Developer Tools " +
+      "console shows why. Reload the page and click the bookmark again.");
+  }
+  function onBooted(d) {
+    clearTimeout(watchdog);
+    if (d.again) {
+      show("ok", TITLE, "The assistant was already started on this page. If it does not respond, reload the " +
+        "page and click the bookmark again.");
+      return;
+    }
+    show("ok", TITLE, "Connected. Starting the assistant on " + hostName() + "…");
+    watchdog = setTimeout(notStarted, MOUNT_WAIT_MS);
+  }
+  function onMounted() {
+    clearTimeout(watchdog);
+    running = true;
+    show("ok", TITLE, "The assistant is running on " + hostName() + ".");
+  }
+  function onBootFailed(d) {
+    if (running) return;
+    clearTimeout(watchdog);
+    var why = String(d.error || "");
+    if (/Content Security Policy|unsafe-eval|EvalError|Trusted ?Type/i.test(why)) blocked(true);
+    else notStarted();
+  }
+
   function sendBoot() {
-    setStatus("Connected — loading assistant…", true);
-    fetch("/bridge/boot.js").then(function (r) { return r.text(); }).then(function (code) {
+    show("ok", TITLE, "Connected. Loading the assistant…");
+    fetch("/bridge/boot.js").then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.text();
+    }).then(function (code) {
       toOpener({ v: V, t: "boot", code: code });
+      watchdog = setTimeout(function () { blocked(false); }, BOOT_WAIT_MS);
     }).catch(function (err) {
-      setStatus("Failed to load assistant: " + err);
+      show("bad", "Could not load the assistant",
+        "This window could not get the assistant from the server (" + (err && err.message || err) +
+        "). Check that Voitta is running, then click the bookmark again.");
     });
   }
 
@@ -302,6 +371,11 @@ _RELAY_JS = r"""(function () {
     if (openerOrigin) return;
     opener.postMessage({ v: V, t: "ready" }, "*");
     if (++tries < 40) setTimeout(ping, 100);
+    else {
+      if (dotEl) dotEl.className = "dot bad";
+      setStatus("The page that opened this window is not answering. Close this window, then click the " +
+        "bookmark again on the page.");
+    }
   })();
 })();
 """
@@ -318,12 +392,21 @@ _BOOT_JS = r"""(function () {
   // not re-install the shims (that would orphan the running widget). The
   // bookmarklet's own guard normally prevents reaching here twice; this is a
   // belt-and-suspenders backstop.
-  if (window.__voittaBridgeBooted) return;
+  if (window.__voittaBridgeBooted) {
+    // Tell the (re-opened) bridge window, so it doesn't report this page as blocked.
+    try {
+      window.__voittaBridgePopup.postMessage({ v: "voitta-bridge", t: "booted", again: true },
+        window.__voittaBackendOrigin);
+    } catch (_) {}
+    return;
+  }
   window.__voittaBridgeBooted = true;
 
   var V = "voitta-bridge";
   var BACKEND = window.__voittaBackendOrigin;          // e.g. http://127.0.0.1:12359
   var popup = window.__voittaBridgePopup;
+  // Progress for the bridge window: this code ran (so the page allows eval).
+  try { popup.postMessage({ v: V, t: "booted" }, BACKEND); } catch (_) {}
   var BACKEND_HOST;
   try { BACKEND_HOST = new URL(BACKEND).host; } catch (_) { BACKEND_HOST = ""; }
 
@@ -498,8 +581,10 @@ _BOOT_JS = r"""(function () {
     return r.text();
   }).then(function (src) {
     (0, eval)(src);
+    toPopup({ v: V, t: "mounted" });
   }).catch(function (err) {
     console.error("[voitta-bridge] failed to load widget:", err);
+    try { toPopup({ v: V, t: "boot-failed", stage: "widget", error: String(err && err.message || err) }); } catch (_) {}
   });
 })();
 """

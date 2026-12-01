@@ -56,7 +56,10 @@ def bridge_bookmarklet(origin: str) -> str:
         "window.addEventListener('message',function h(e){"
         "if(e.source!==p||!e.data||e.data.v!=='voitta-bridge')return;"
         "if(e.data.t==='ready'){p.postMessage({v:'voitta-bridge',t:'hello',origin:location.origin},B);}"
-        "else if(e.data.t==='boot'){window.removeEventListener('message',h);(0,eval)(e.data.code);}"
+        # A page whose CSP has no 'unsafe-eval' throws here: tell the window, which otherwise
+        # could only guess from the silence (bookmarks saved before this line still rely on that).
+        "else if(e.data.t==='boot'){window.removeEventListener('message',h);"
+        "try{(0,eval)(e.data.code);}catch(x){p.postMessage({v:'voitta-bridge',t:'boot-failed',stage:'eval',error:String(x)},B);throw x;}}"
         "});"
         "})();"
     )
