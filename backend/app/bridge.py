@@ -50,8 +50,10 @@ import html
 import json
 import os
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse, Response
+
+from app import config
 
 router = APIRouter()
 
@@ -601,6 +603,43 @@ async def bridge_page() -> HTMLResponse:
     })
 
 
+# The boot code ends by fetching widget.js through the tunnel and eval-ing it. The console paste
+# (app.bookmarklets.console_paste) carries the widget inline instead, for pages that forbid eval.
+_BOOT_LOAD_EVAL = """  window.fetch(BACKEND + "/widget.js").then(function (r) {
+    if (!r.ok) throw new Error("widget.js HTTP " + r.status);
+    return r.text();
+  }).then(function (src) {
+    (0, eval)(src);
+    toPopup({ v: V, t: "mounted" });
+  }).catch(function (err) {
+    console.error("[voitta-bridge] failed to load widget:", err);
+    try { toPopup({ v: V, t: "boot-failed", stage: "widget", error: String(err && err.message || err) }); } catch (_) {}
+  });
+"""
+_BOOT_LOAD_INLINE = """  try {
+    window.__voittaPasteWidget();
+    toPopup({ v: V, t: "mounted" });
+  } catch (err) {
+    console.error("[voitta-paste] the assistant failed to start:", err);
+    try { toPopup({ v: V, t: "boot-failed", stage: "widget", error: String(err && err.message || err) }); } catch (_) {}
+  }
+"""
+assert _BOOT_JS.count(_BOOT_LOAD_EVAL) == 1, "the boot code's widget loader changed: update _BOOT_LOAD_EVAL"
+_BOOT_INLINE_JS = _BOOT_JS.replace(_BOOT_LOAD_EVAL, _BOOT_LOAD_INLINE)
+
+
+def console_paste_text(origin: str) -> str | None:
+    """The console paste for ``origin`` (see app.bookmarklets.console_paste), or None when the
+    widget has not been built. Read per call: the widget changes with every frontend build."""
+    from app.bookmarklets import console_paste
+
+    try:
+        widget = (config.FRONTEND_DIST / "widget.js").read_text(encoding="utf-8")
+    except OSError:
+        return None
+    return console_paste(origin, _BOOT_INLINE_JS, widget)
+
+
 @router.get("/bridge/relay.js", include_in_schema=False)
 async def bridge_relay_js() -> Response:
     return Response(content=_RELAY_JS, media_type="application/javascript", headers=_JS_HEADERS)
@@ -698,6 +737,7 @@ _BOOKMARKLETS_PAGE = """<!doctype html>
           font: 600 14px var(--sans); cursor: pointer; }
   .copy:hover { border-color: var(--navy); }
   .copy svg { width: 15px; height: 15px; }
+  .actions .note { font-size: 12.5px; color: var(--faint); }
 
   /* steps — exhibit columns: navy top rule, serif numeral, hairline rhythm */
   .steps-section { border-top: 1px solid var(--line); padding: 24px 0 4px; }
@@ -768,6 +808,16 @@ _BOOKMARKLETS_PAGE = """<!doctype html>
             <button class="copy" data-bm="bridge" type="button"></button>
           </div>
         </div>
+        <div class="card alt">
+          <h3>Console paste <span class="dim">· pages that block both</span></h3>
+          <p>For pages that refuse both bookmarks, such as LinkedIn. Copy, open the page's Developer
+            Tools console (<b>⌥⌘I</b> or <b>Ctrl ⇧ I</b>), paste and press Enter. It opens the same small
+            popup — keep it open. Paste again after the page reloads.</p>
+          <div class="actions">
+            <button class="copy" data-paste="/bridge/paste.js" data-label="Copy console paste" type="button"></button>
+            <span class="note">About 4 MB. Chrome may first ask you to type <b>allow pasting</b>.</span>
+          </div>
+        </div>
       </div>
     </div>
     <div class="hero-art">
@@ -799,16 +849,39 @@ _BOOKMARKLETS_PAGE = """<!doctype html>
     var BM = __BM_JSON__;
     var COPY_SVG = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M3.5 10.5h-1a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h7a1 1 0 0 1 1 1v1"/></svg>';
     document.querySelectorAll('.copy').forEach(function (btn) {
-      btn.innerHTML = COPY_SVG + '<span>Copy</span>';
+      var idle = btn.getAttribute('data-label') || 'Copy';
+      btn.innerHTML = COPY_SVG + '<span></span>';
+      var label = btn.querySelector('span');
+      label.textContent = idle;
+      var say = function (t) { label.textContent = t; setTimeout(function () { label.textContent = idle; }, 1800); };
+      var done = function () { say('Copied!'); };
       btn.addEventListener('click', function () {
+        var src = btn.getAttribute('data-paste');
+        if (src) return copyFetched(src, label, done, function () { say('Could not copy'); });
         var text = BM[btn.getAttribute('data-bm')];
-        var label = btn.querySelector('span');
-        var done = function () { label.textContent = 'Copied!'; setTimeout(function () { label.textContent = 'Copy'; }, 1400); };
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(text).then(done, function () { fallback(text); done(); });
         } else { fallback(text); done(); }
       });
     });
+    // The console paste is the whole assistant, so it is fetched on demand. Handing the clipboard
+    // a promise keeps the click's permission while it downloads; older browsers get the text after.
+    function copyFetched(src, label, done, failed) {
+      label.textContent = 'Preparing…';
+      var text = fetch(src).then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.text();
+      });
+      var late = function () {
+        text.then(function (t) { return navigator.clipboard.writeText(t); }).then(done, function () {
+          text.then(function (t) { fallback(t); done(); }, failed);
+        });
+      };
+      try {
+        var blob = text.then(function (t) { return new Blob([t], { type: 'text/plain' }); });
+        navigator.clipboard.write([new ClipboardItem({ 'text/plain': blob })]).then(done, late);
+      } catch (e) { late(); }
+    }
     function fallback(text) {
       var ta = document.createElement('textarea'); ta.value = text;
       document.body.appendChild(ta); ta.select();
@@ -849,6 +922,16 @@ def render_bookmarklets(request: Request) -> str:
         .replace("__ORIGIN__", html.escape(origin))
         .replace("__BM_JSON__", bm_json)
     )
+
+
+@router.get("/bridge/paste.js", include_in_schema=False)
+async def bridge_paste_js(request: Request) -> Response:
+    """The console paste, for the Copy button on the bookmarklets page. Public like widget.js:
+    it is the widget plus the bridge's page-side code, with this server's origin in it."""
+    text = console_paste_text(_public_origin(request))
+    if text is None:
+        raise HTTPException(status_code=404, detail="widget.js is not built")
+    return Response(content=text, media_type="application/javascript", headers=_JS_HEADERS)
 
 
 @router.get("/bookmarklets", include_in_schema=False)

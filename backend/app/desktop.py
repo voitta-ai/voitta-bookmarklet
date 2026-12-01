@@ -266,6 +266,13 @@ def _bridge_bookmarklet_text() -> str:
     return bridge_bookmarklet(f"http://{HOST}:{PLAINTEXT_PORT}")
 
 
+def _console_paste_text() -> str | None:
+    """Console paste for pages that refuse both bookmarklets (no eval allowed). Same origin as
+    the bridge bookmarklet; None when widget.js is missing."""
+    from app.bridge import console_paste_text
+    return console_paste_text(f"http://{HOST}:{PLAINTEXT_PORT}")
+
+
 def _copy_to_clipboard(text: str) -> bool:
     try:
         from AppKit import NSPasteboard, NSPasteboardTypeString
@@ -504,6 +511,7 @@ class VoittaMenuBarApp(rumps.App):
             rumps.MenuItem("Open in browser", callback=self.open_browser),
             rumps.MenuItem("Copy bookmarklet", callback=self.copy_bookmarklet),
             rumps.MenuItem("Copy bookmarklet (Salesforce/strict CSP)", callback=self.copy_bridge_bookmarklet),
+            rumps.MenuItem("Copy console paste (pages that block both)", callback=self.copy_console_paste),
             rumps.MenuItem("Settings…", callback=self.show_settings),
             self._make_voice_item(),
             self._make_mic_sensitivity_item(),
@@ -913,6 +921,23 @@ class VoittaMenuBarApp(rumps.App):
                     title=APP_NAME,
                     subtitle="Salesforce bookmarklet copied",
                     message="For pages with a strict CSP. Opens a small popup; keep it open.",
+                )
+            except Exception:
+                pass
+        else:
+            _alert(title=APP_NAME, message="Couldn't access the clipboard.", ok="OK")
+
+    def copy_console_paste(self, _sender) -> None:
+        text = _console_paste_text()
+        if text is None:
+            _alert(title=APP_NAME, message="The assistant's script (widget.js) is missing from this build.", ok="OK")
+            return
+        if _copy_to_clipboard(text):
+            try:
+                rumps.notification(
+                    title=APP_NAME,
+                    subtitle="Console paste copied",
+                    message="In the page's Developer Tools console: paste, press Enter. Keep the popup open.",
                 )
             except Exception:
                 pass

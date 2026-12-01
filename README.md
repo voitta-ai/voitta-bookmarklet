@@ -55,8 +55,8 @@ Then open <http://127.0.0.1:12358/bookmarklets> and continue with
 
 ### Install the bookmarklet
 
-Open <http://127.0.0.1:12358/bookmarklets>. It offers two bookmarklets. Drag
-the one you need to your bookmarks bar:
+Open <http://127.0.0.1:12358/bookmarklets>. It offers two bookmarklets and a
+console paste. Drag the bookmarklet you need to your bookmarks bar:
 
 - **Voitta (Salesforce)**, the bridge bookmarklet, works on any page without
   certificates. It opens a small popup window that relays to the backend, so
@@ -67,6 +67,13 @@ the one you need to your bookmarks bar:
   so this one needs [HTTPS](#optional-https-for-the-standard-bookmarklet).
 
 Click the bookmarklet on any page. The assistant panel opens beside it.
+
+Some pages refuse both bookmarklets because their security policy forbids
+`eval` (LinkedIn is one). The bridge window then says "This page blocks the
+assistant". For those, use **Copy console paste** on the same page (or in the
+menu-bar app): open the page's Developer Tools console, paste, and press Enter.
+It opens the same popup window. The paste is about 4 MB and has to be repeated
+after each page reload.
 
 ### Choose a model
 

@@ -393,3 +393,31 @@ def test_bridge_window_reports_what_happened_after_boot(desktop):
     # a refused eval is reported by the bookmark itself, and still thrown for the page's console
     bm = bridge_bookmarklet("https://voitta.test")
     assert "catch(x){p.postMessage({v:'voitta-bridge',t:'boot-failed',stage:'eval',error:String(x)},B);throw x;}" in bm
+
+
+def test_console_paste_is_the_bridge_without_eval(desktop, tmp_path, monkeypatch):
+    """Third way in, for pages that forbid eval: boot code + widget as literal source."""
+    from app import bridge, config
+
+    (tmp_path / "widget.js").write_text('var VoittaWidget=function(){"use strict";return {marker:"WIDGET-BODY"}}();')
+    monkeypatch.setattr(config, "FRONTEND_DIST", tmp_path)
+    r = desktop.get("/bridge/paste.js")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("application/javascript")
+    paste = r.text
+    origin = str(desktop.base_url).rstrip("/")
+    assert f"const B='{origin}';" in paste and "WIDGET-BODY" in paste
+    # nothing is evaluated from a string, and the widget is called, not fetched
+    assert "(0, eval)" not in paste and "(0,eval)" not in paste and "new Function" not in paste
+    assert 'BACKEND + "/widget.js"' not in paste and "window.__voittaPasteWidget();" in paste
+    # same handshake and progress reports as the bridge bookmarklet
+    for part in ("t:'hello',origin:location.origin", 't: "booted"', 't: "mounted"', "window.__voittaPasteBoot();"):
+        assert part in paste
+    # the ordinary boot code still loads the widget itself
+    assert "(0, eval)(src);" in desktop.get("/bridge/boot.js").text
+    # the page offers it, and the tray builds the same text for the bridge origin
+    assert 'data-paste="/bridge/paste.js"' in desktop.get("/bookmarklets").text
+    assert bridge.console_paste_text("http://127.0.0.1:12359").count("const B='http://127.0.0.1:12359';") == 1
+
+    monkeypatch.setattr(config, "FRONTEND_DIST", tmp_path / "missing")
+    assert desktop.get("/bridge/paste.js").status_code == 404
+
