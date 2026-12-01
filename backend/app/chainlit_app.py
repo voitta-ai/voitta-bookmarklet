@@ -6,6 +6,7 @@ Importing it has side effects (cl decorator registration).
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import logging
 from pathlib import Path
@@ -493,18 +494,30 @@ async def _run_message_turn(user_msg: cl.Message, email: str | None) -> None:
     # is treated the same by the model; before keeps the upload visible
     # in transcripts).
     content: list[dict[str, Any]] = []
+    other_files: list[Any] = []
     for el in user_msg.elements or []:
         block = _element_to_image_block(el)
         if block is not None:
             content.append(block)
+        elif not (getattr(el, "mime", None) or "").startswith("image/"):
+            other_files.append(el)
+    # Text, PDF, zip and other files: stored in python_storage and described
+    # to the model as text blocks (app.services.chat_attachments).
+    if other_files:
+        from app.services.chat_attachments import file_blocks
+
+        file_content, skipped = await asyncio.to_thread(file_blocks, other_files)
+        content.extend(file_content)
+        if skipped:
+            await cl.Message(content="ℹ️ Couldn't read attachment(s): " + ", ".join(skipped)).send()
     # An image sent with no text gets no text block: providers reject an empty one.
     if (user_msg.content or "").strip():
         content.append({"type": "text", "text": user_msg.content})
     if not content:
-        # Only attachments this path can't read (it reads images only), and no text.
+        # Only attachments that could not be read, and no text.
         names = ", ".join(getattr(el, "name", None) or "attachment" for el in user_msg.elements or [])
         await cl.Message(content=(
-            f"⚠️ Nothing to send: this chat can't read {names or 'that attachment'} (only images), "
+            f"⚠️ Nothing to send: couldn't read {names or 'that attachment'}, "
             "and the message has no text. Add a line of text describing what you need."
         )).send()
         return

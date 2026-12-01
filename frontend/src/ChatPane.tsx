@@ -1,5 +1,5 @@
-// Chat surface: socket connect, message list, composer with image
-// attachments. On send, each attachment is uploaded to Chainlit's
+// Chat surface: socket connect, message list, composer with image and
+// file attachments. On send, each attachment is uploaded to Chainlit's
 // file endpoint and then referenced from the user message — the BE
 // pulls them off ``cl.Message.elements`` and attaches them to the
 // model call.
@@ -19,7 +19,7 @@ import Composer from "./chat/Composer";
 import QuestionCard from "./chat/QuestionCard";
 import TokenPromptModal from "./TokenPromptModal";
 import type { ImageAttachment } from "./lib/image-attach";
-import { encodeFiles } from "./lib/attachments";
+import { isFileAttachment, prepareAttachments, type Attachment } from "./lib/attachments";
 import { useAuthConnect } from "./lib/useAuthConnect";
 import { useRoutineScheduler } from "./lib/useRoutineScheduler";
 import { announceAgent, holdStore, markStopped, releaseHold, resetAgent } from "./lib/pageClock";
@@ -66,7 +66,7 @@ export default function ChatPane({
   const { loading, elements, askUser } = useChatData();
   const { sendMessage, stopTask, uploadFile, windowMessage } = useChatInteract();
   const setMessages = useSetRecoilState(messagesState);
-  const [attachments, setAttachments] = useState<ImageAttachment[]>([]);
+  const [attachments, setAttachments] = useState<Attachment[]>([]);
 
   // Drawer sets threadIdToResumeState (and clears messages) BEFORE changing the key that
   // remounts this component. So by the time this component mounts, the Recoil atom already
@@ -284,8 +284,8 @@ export default function ChatPane({
   useEffect(() => () => setChatHandle(null), []);
 
   async function onAttach(files: File[]) {
-    const encoded = await encodeFiles(files);
-    if (encoded.length) setAttachments((prev) => [...prev, ...encoded]);
+    const prepared = await prepareAttachments(files);
+    if (prepared.length) setAttachments((prev) => [...prev, ...prepared]);
   }
 
   function onRemoveAttachment(i: number) {
@@ -309,7 +309,7 @@ export default function ChatPane({
     const refs: { id: string }[] = [];
     for (const att of pending) {
       try {
-        const file = await imageAttachmentToFile(att);
+        const file = isFileAttachment(att) ? att.file : await imageAttachmentToFile(att);
         const { promise } = uploadFile(file, () => undefined);
         const { id } = await promise;
         refs.push({ id });

@@ -56,8 +56,18 @@ interface Props {
 export default function StepView({ step, elements, backendOrigin }: Props) {
   if (step.type === "user_message") {
     const images = elements.filter((e) => e.type === "image");
+    const files = elements.filter((e) => e.type !== "image");
     return (
       <div className="msg user">
+        {files.length > 0 && (
+          <div className="msg-files">
+            {files.map((el) => (
+              <span key={el.id} className="msg-file">
+                {el.name || "attachment"}
+              </span>
+            ))}
+          </div>
+        )}
         {images.length > 0 && (
           <div className="msg-attachments">
             {images.map((el) => (

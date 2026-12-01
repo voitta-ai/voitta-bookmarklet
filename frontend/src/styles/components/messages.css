@@ -7,6 +7,18 @@
   gap: 6px;
   margin-bottom: 6px;
 }
+.msg-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.msg-file {
+  font-size: 12px;
+  padding: 2px 8px;
+  border: 1px solid var(--voitta-border);
+  border-radius: 4px;
+}
 .msg-attachment {
   max-height: 96px;
   max-width: 160px;
