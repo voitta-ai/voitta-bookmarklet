@@ -150,15 +150,15 @@ export default function GlobalSettings({ backendOrigin }: Props) {
   // the pin selectable but warn, so the user can consciously switch.
   const pinnedButGone = Boolean(model) && choices.length > 0 && !choices.includes(model);
   const effectiveDefault = catalog.default || choices[0] || "";
-  // Router catalogs run to hundreds of ids; a filter box narrows the select.
-  // Every space-separated term must match; the selected model always stays.
+  // Router catalogs run to hundreds of ids; a filter box narrows the list.
+  // Every space-separated term must match. While a filter is typed the select
+  // opens as a listbox of the matches, so they are visible without clicking.
   const showModelFilter = choices.length > MODEL_FILTER_THRESHOLD;
   const selectedModel = model && choices.includes(model) ? model : model ? "_custom" : effectiveDefault;
   const filterTerms = modelFilter.toLowerCase().split(/\s+/).filter(Boolean);
-  const shownChoices = filterTerms.length
-    ? choices.filter(
-        (m) => m === selectedModel || filterTerms.every((t) => m.toLowerCase().includes(t)),
-      )
+  const filtering = showModelFilter && filterTerms.length > 0;
+  const shownChoices = filtering
+    ? choices.filter((m) => filterTerms.every((t) => m.toLowerCase().includes(t)))
     : choices;
   const providerHasKey = Boolean(hasKey[provider]);
   const isBrain = provider === AGENT_SDK_PROVIDER;
@@ -305,10 +305,21 @@ export default function GlobalSettings({ backendOrigin }: Props) {
           style={{ marginBottom: 4 }}
         />
       )}
+      {filtering && (
+        <p className="muted" style={{ margin: "0 0 4px" }}>
+          {shownChoices.length
+            ? `${shownChoices.length} of ${choices.length} models match. Click one to choose it.`
+            : "No models match."}
+        </p>
+      )}
       <select
         id="vb-model"
-        value={selectedModel}
-        onChange={(e) => setModels({ ...models, [provider]: e.target.value })}
+        value={filtering && !shownChoices.includes(selectedModel) ? "" : selectedModel}
+        size={filtering ? Math.max(2, Math.min(8, shownChoices.length)) : undefined}
+        onChange={(e) => {
+          setModels({ ...models, [provider]: e.target.value });
+          setModelFilter("");
+        }}
         disabled={modelsLoading && choices.length === 0}
       >
         {choices.length === 0 && (
@@ -320,7 +331,7 @@ export default function GlobalSettings({ backendOrigin }: Props) {
             {m === effectiveDefault ? "  (default)" : ""}
           </option>
         ))}
-        {pinnedButGone && <option value="_custom">custom: {model}</option>}
+        {pinnedButGone && !filtering && <option value="_custom">custom: {model}</option>}
       </select>
       <p className="muted" style={{ marginTop: 4 }}>
         {catalog.source === "snapshot"
