@@ -325,6 +325,11 @@ async def run_turn(*, messages: list[LlmMessage], run: RunContext) -> None:
                             block["input"] = json.loads(joined) if joined else {}
                         except json.JSONDecodeError:
                             block["input"] = {"_raw": joined}
+                        # Some models (seen through routers) send a bare number
+                        # or string as the arguments. Keep it an object, like
+                        # invalid JSON: dispatch and the next request need one.
+                        if not isinstance(block["input"], dict):
+                            block["input"] = {"_raw": joined}
                 elif isinstance(ev, MessageStop):
                     iter_stop_reason = ev.stop_reason
                     await sink.model_stop(
