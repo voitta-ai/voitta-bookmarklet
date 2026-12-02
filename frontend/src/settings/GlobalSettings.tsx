@@ -22,7 +22,7 @@ import {
 } from "../lib/models";
 import { useSettings } from "../lib/useSettings";
 
-const PROVIDERS: { id: ProviderId; label: string }[] = [
+export const PROVIDERS: { id: ProviderId; label: string }[] = [
   { id: "anthropic", label: "Anthropic (Claude)" },
   { id: "openai", label: "OpenAI (ChatGPT)" },
   { id: "gemini", label: "Google (Gemini)" },
@@ -193,7 +193,10 @@ export default function GlobalSettings({ backendOrigin }: Props) {
       <select
         id="vb-provider"
         value={provider}
-        onChange={(e) => setProvider(e.target.value as ProviderId)}
+        onChange={(e) => {
+          setProvider(e.target.value as ProviderId);
+          setStatus(null);
+        }}
       >
         {providerOptions.map((p) => (
           <option key={p.id} value={p.id}>
@@ -309,7 +312,8 @@ export default function GlobalSettings({ backendOrigin }: Props) {
         <p className="muted" style={{ margin: "0 0 4px" }}>
           {shownChoices.length
             ? `${shownChoices.length} of ${choices.length} models match. Click one to choose it.`
-            : "No models match."}
+            : "No models match."}{" "}
+          Current: <strong>{model || effectiveDefault || "none"}</strong>
         </p>
       )}
       <select
@@ -319,12 +323,19 @@ export default function GlobalSettings({ backendOrigin }: Props) {
         onChange={(e) => {
           setModels({ ...models, [provider]: e.target.value });
           setModelFilter("");
+          // An earlier "Saved." no longer describes the form.
+          setStatus(null);
         }}
         disabled={modelsLoading && choices.length === 0}
       >
         {choices.length === 0 && (
           <option value="">{modelsLoading ? "Loading models…" : "No models available"}</option>
         )}
+        {/* While filtering, the current model is often not among the matches.
+            React then marks the first option selected, so a match looks
+            chosen but clicking it fires no change. This blank option takes
+            that fallback instead, leaving every match unselected. */}
+        {filtering && <option value="" hidden />}
         {shownChoices.map((m) => (
           <option key={m} value={m}>
             {m}

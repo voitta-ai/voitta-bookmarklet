@@ -106,6 +106,20 @@
   flex-direction: column;
   height: 100%;
 }
+/* .active-model: bottom bar naming the saved provider and model. */
+.active-model {
+  flex: none;
+  padding: 4px 12px;
+  border-top: 1px solid var(--voitta-border);
+  font-size: 12px;
+  color: var(--voitta-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.active-model-id {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
 
 /* ─── chat-left layout overrides ─────────────────────────────────────────── */
 /* All direction-dependent rules from .handle / .drawer / .resizer /
