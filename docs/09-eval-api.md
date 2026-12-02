@@ -219,7 +219,8 @@ models (the largest Grok, Qwen, Kimi, Mistral, Gemini and DeepSeek), a fixture p
 | `system_prompt` | Test-only prompt override (see above) | production prompt |
 | `timeout_s` | Per-turn timeout | `300` |
 | `concurrency` | Probes run at once, across models | `1` |
-| `out_dir` | Where results go, in a timestamped subdirectory | `results` |
+| `out_dir` | Where results go | `results` |
+| `run_name` | This run's folder under `out_dir`; `{timestamp}` in it is replaced by the start time. The driver stops if the folder already has results | the timestamp |
 | `probes` | `[{id, turns: [{input, attachments?: [paths]}]}]` | required |
 
 Each model and probe gets its own session, and its turns run in order. The
