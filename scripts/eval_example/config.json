@@ -15,6 +15,7 @@
   "timeout_s": 300,
   "concurrency": 2,
   "out_dir": "results",
+  "run_name": "example-{timestamp}",
   "probes": [
     {
       "id": "page-vs-notes",

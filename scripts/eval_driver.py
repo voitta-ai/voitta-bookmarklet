@@ -9,8 +9,11 @@ relative to the config file. For every model and every probe the driver opens
 an eval session (with a headless browser on ``page`` when one is given), runs
 the probe's turns in order, and writes:
 
-    <out_dir>/results.jsonl         one record per turn
-    <out_dir>/events/<...>.jsonl    the full event trace of each turn
+    <out_dir>/<run_name>/results.jsonl         one record per turn
+    <out_dir>/<run_name>/events/<...>.jsonl    the full event trace of each turn
+
+``run_name`` may contain ``{timestamp}``; without it the folder is the
+timestamp. The driver stops if the folder already holds a results.jsonl.
 
 The backend must run with VOITTA_EVAL_TOKENS set (docs/09-eval-api.md) and,
 for ``page``, with Playwright and its Chromium installed. The driver serves the
@@ -90,7 +93,10 @@ class Driver:
             timeout=60.0,
         )
         stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-        self.out_dir = base / cfg.get("out_dir", "results") / stamp
+        run_name = cfg.get("run_name", "{timestamp}").replace("{timestamp}", stamp)
+        self.out_dir = base / cfg.get("out_dir", "results") / run_name
+        if (self.out_dir / "results.jsonl").exists():
+            sys.exit(f"{self.out_dir} already has results; pick another run_name")
         (self.out_dir / "events").mkdir(parents=True, exist_ok=True)
         self.results = (self.out_dir / "results.jsonl").open("a", encoding="utf-8")
         self.lock = asyncio.Lock()
