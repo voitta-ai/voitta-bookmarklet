@@ -4,6 +4,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { openApiKeys, openChangePassword, useAuth } from "../lib/auth";
+import ProjectDataSection from "./ProjectDataSection";
 
 interface Site {
   origin: string;
@@ -125,6 +126,7 @@ export default function AccountPanel({ backendOrigin }: { backendOrigin: string 
           </div>
         ))}
       </section>
+      <ProjectDataSection backendOrigin={backendOrigin} />
       {err && <div className="status err">{err}</div>}
     </div>
   );

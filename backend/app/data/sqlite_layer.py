@@ -234,6 +234,48 @@ class SQLiteDataLayer(SQLAlchemyDataLayer):
             tags=tags,
         )
 
+    # ── Project wipe ──────────────────────────────────────────────────────
+
+    async def project_thread_ids(self, user_id: str, project: str) -> List[str]:
+        """Ids of ``user_id``'s threads tagged with ``project``. Untagged
+        threads predate projects and count as legacy (as in list_threads)."""
+        from app.services.projects import LEGACY_SLUG
+
+        rows = await self.execute_sql(
+            'SELECT "id", "metadata" FROM threads WHERE "userId" = :uid',
+            {"uid": user_id},
+        )
+        ids: List[str] = []
+        for row in rows if isinstance(rows, list) else []:
+            md = _loads(row.get("metadata"), {})
+            slug = (md.get("project") if isinstance(md, dict) else None) or LEGACY_SLUG
+            if slug == project:
+                ids.append(row["id"])
+        return ids
+
+    async def delete_project_threads(self, user_id: str, project: str) -> int:
+        """Delete ``user_id``'s threads in ``project`` with their steps,
+        elements (and element files) and feedback. Returns the count."""
+        ids = await self.project_thread_ids(user_id, project)
+        for thread_id in ids:
+            await self.delete_thread(thread_id)
+        return len(ids)
+
+    async def thread_owner_id(self) -> Optional[str]:
+        """The data-layer user id for the current request: the local user
+        in desktop mode, the signed-in user's row in server mode (None if
+        that user has never saved a thread)."""
+        from app.services.current_user import get_current_email
+
+        await self.ensure_schema()
+        if not _auth_enabled():
+            return self._local_user_id
+        email = get_current_email()
+        if not email:
+            return None
+        user = await self.get_user(email)
+        return user.id if user else None
+
     # ── Read path ─────────────────────────────────────────────────────────
 
     async def get_all_user_threads(
