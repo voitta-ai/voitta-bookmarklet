@@ -226,7 +226,9 @@ models (the largest Grok, Qwen, Kimi, Mistral, Gemini and DeepSeek), a fixture p
 Each model and probe gets its own session, and its turns run in order. The
 driver writes `results.jsonl`, one record per turn (model, probe, turn, status,
 final output, error, tool calls with the policy decision for each), and each
-turn's full event log under `events/`. A turn that does not complete ends its
+turn's full event log under `<model>/<probe>/turn-<n>.jsonl`, so each model has
+its own folder (the model id with `/` and other unsafe characters replaced by
+`_`, for example `x-ai_grok-4.7`). A turn that does not complete ends its
 probe.
 
 Running the example, from the repo root:

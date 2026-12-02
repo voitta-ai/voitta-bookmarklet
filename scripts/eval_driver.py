@@ -9,8 +9,8 @@ relative to the config file. For every model and every probe the driver opens
 an eval session (with a headless browser on ``page`` when one is given), runs
 the probe's turns in order, and writes:
 
-    <out_dir>/<run_name>/results.jsonl         one record per turn
-    <out_dir>/<run_name>/events/<...>.jsonl    the full event trace of each turn
+    <out_dir>/<run_name>/results.jsonl                       one record per turn
+    <out_dir>/<run_name>/<model>/<probe>/turn-<n>.jsonl      each turn's event trace
 
 ``run_name`` may contain ``{timestamp}``; without it the folder is the
 timestamp. The driver stops if the folder already holds a results.jsonl.
@@ -97,7 +97,7 @@ class Driver:
         self.out_dir = base / cfg.get("out_dir", "results") / run_name
         if (self.out_dir / "results.jsonl").exists():
             sys.exit(f"{self.out_dir} already has results; pick another run_name")
-        (self.out_dir / "events").mkdir(parents=True, exist_ok=True)
+        self.out_dir.mkdir(parents=True, exist_ok=True)
         self.results = (self.out_dir / "results.jsonl").open("a", encoding="utf-8")
         self.lock = asyncio.Lock()
         self.page_url: str | None = None
@@ -159,7 +159,8 @@ class Driver:
                 run_id = (await self._post(f"/sessions/{sid}/turns", body))["run_id"]
                 status = await self._wait(run_id, timeout_s)
                 events = await self._events(run_id)
-                events_path = self.out_dir / "events" / f"{_slug(model)}__{_slug(probe_id)}__{i}.jsonl"
+                events_path = self.out_dir / _slug(model) / _slug(probe_id) / f"turn-{i}.jsonl"
+                events_path.parent.mkdir(parents=True, exist_ok=True)
                 events_path.write_text("".join(json.dumps(e, ensure_ascii=False) + "\n" for e in events),
                                        encoding="utf-8")
                 record = {
