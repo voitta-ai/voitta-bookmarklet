@@ -295,6 +295,63 @@ def delete_project(slug: str) -> None:
     shutil.move(str(project_dir(slug)), str(dest))
 
 
+
+# ---- usage and wipe -------------------------------------------------------------
+
+
+def _tree_bytes(p: Path) -> int:
+    """Bytes of regular files under ``p`` (a file or a directory)."""
+    if p.is_symlink() or not p.exists():
+        return 0
+    if p.is_file():
+        return p.stat().st_size
+    total = 0
+    for f in p.rglob("*"):
+        if f.is_file() and not f.is_symlink():
+            total += f.stat().st_size
+    return total
+
+
+def _wipe_targets(slug: str, *, archived: bool) -> list[Path]:
+    d = project_dir(slug)
+    targets = [d / t for t in _SCOPED_TREES] + [d / _MEMORY_FILENAME]
+    if archived and slug == LEGACY_SLUG:
+        targets.append(d / ARCHIVE_DIRNAME)
+    return targets
+
+
+def project_usage(slug: str) -> dict:
+    """What a project holds on disk: its own files (the scoped trees plus
+    PROJECT.md) and, for Legacy, the archive of deleted projects."""
+    get_project(slug)  # raises UnknownProject
+    files = sum(_tree_bytes(t) for t in _wipe_targets(slug, archived=False))
+    archived = _tree_bytes(project_dir(slug) / ARCHIVE_DIRNAME) if slug == LEGACY_SLUG else 0
+    return {"files_bytes": files, "archived_bytes": archived}
+
+
+def wipe_project_files(slug: str, *, archived: bool = False) -> int:
+    """Permanently delete a project's files: scripts, snapshots, uploads,
+    script state and PROJECT.md. The project itself (project.json) stays.
+    ``archived`` also empties Legacy's archive of deleted projects; it is
+    ignored for other projects. Returns the bytes freed.
+
+    The stores read the disk on every call and recreate their trees on
+    the next write, so nothing in memory needs invalidating."""
+    get_project(slug)  # raises UnknownProject
+    freed = 0
+    for t in _wipe_targets(slug, archived=archived):
+        if t.is_symlink():
+            t.unlink()
+            continue
+        if not t.exists():
+            continue
+        freed += _tree_bytes(t)
+        if t.is_dir():
+            shutil.rmtree(t)
+        else:
+            t.unlink()
+    return freed
+
 # ---- memory (PROJECT.md) -------------------------------------------------------
 
 
