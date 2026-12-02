@@ -19,6 +19,8 @@ import CallFnRouter from "./lib/CallFnRouter";
 import ReportPane from "./report/ReportPane";
 import ThreadPicker from "./ThreadPicker";
 import ProjectChip from "./ProjectChip";
+import { PROVIDERS } from "./settings/GlobalSettings";
+import { fetchModels, getCachedModels } from "./lib/models";
 import { activeTabState, reportCollapsedState, workspaceTabOpenState } from "./report/state";
 
 type View = "chat" | "settings";
@@ -322,6 +324,27 @@ export default function Drawer({ backendOrigin }: Props) {
 
   const providerChip = providerLetter(settings.provider);
 
+  // The saved provider and model every new message uses, shown in a bar at
+  // the bottom of the panel. An unpinned model means the catalog default,
+  // which only the catalog knows.
+  const pinnedModel = settings.models[settings.provider] || "";
+  const [defaultModel, setDefaultModel] = useState(() => getCachedModels(settings.provider).default);
+  useEffect(() => {
+    if (pinnedModel) return;
+    let live = true;
+    setDefaultModel(getCachedModels(settings.provider).default);
+    void fetchModels(backendOrigin, settings.provider).then((c) => {
+      if (live) setDefaultModel(c.default);
+    });
+    return () => {
+      live = false;
+    };
+  }, [backendOrigin, settings.provider, pinnedModel]);
+  const activeModel = pinnedModel || defaultModel;
+  const providerLabel =
+    PROVIDERS.find((p) => p.id === settings.provider)?.label ??
+    (isBrain ? "Claude (subscription)" : settings.provider);
+
   return (
     <div
       className="root"
@@ -529,6 +552,10 @@ export default function Drawer({ backendOrigin }: Props) {
             }}
           />
         )}
+        <div className="active-model" title="Saved in Settings; every new message uses this provider and model">
+          Using <strong>{providerLabel}</strong>
+          {activeModel ? <> · <span className="active-model-id">{activeModel}</span></> : null}
+        </div>
       </aside>
 
       <ReportPane
