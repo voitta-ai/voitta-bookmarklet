@@ -223,19 +223,27 @@ export async function saveSettings(
   cache = next;
   notify();
 
-  const res = await fetch(`${backendOrigin}/api/settings`, {
-    method: "PUT",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(patch),
-    credentials: "include",
-  });
-  if (!res.ok) {
-    let detail = `HTTP ${res.status}`;
-    try {
-      const body = (await res.json()) as { detail?: unknown };
-      if (typeof body.detail === "string") detail = body.detail;
-    } catch {
-      // not JSON; keep the status line
+  let res: Response | null = null;
+  let detail = "";
+  try {
+    res = await fetch(`${backendOrigin}/api/settings`, {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(patch),
+      credentials: "include",
+    });
+  } catch (err) {
+    detail = `Could not reach the backend: ${err}`;
+  }
+  if (!res || !res.ok) {
+    if (res) {
+      detail = `HTTP ${res.status}`;
+      try {
+        const body = (await res.json()) as { detail?: unknown };
+        if (typeof body.detail === "string") detail = body.detail;
+      } catch {
+        // not JSON; keep the status line
+      }
     }
     // Undo the optimistic update, so a refused key does not show as saved.
     // Re-read the server's state rather than restoring the pre-save

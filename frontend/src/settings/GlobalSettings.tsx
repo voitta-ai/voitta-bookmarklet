@@ -123,14 +123,18 @@ export default function GlobalSettings({ backendOrigin }: Props) {
   async function onSave() {
     setSaving(true);
     setStatus(null);
-    const patch: SettingsPatch = {
-      provider, layout, theme,
-      max_tool_iterations: clampInt(maxToolIters, ITERS_MIN, ITERS_MAX, cached.max_tool_iterations),
-      max_tokens: clampInt(maxTokens, TOKENS_MIN, TOKENS_MAX, cached.max_tokens),
-    };
+    const patch: SettingsPatch = { provider, layout, theme };
+    // Send a limit only when it was edited, so saving an unrelated setting
+    // never re-clamps a value saved earlier outside today's range.
+    if (maxToolIters !== String(cached.max_tool_iterations)) {
+      patch.max_tool_iterations = clampInt(maxToolIters, ITERS_MIN, ITERS_MAX, cached.max_tool_iterations);
+    }
+    if (maxTokens !== String(cached.max_tokens)) {
+      patch.max_tokens = clampInt(maxTokens, TOKENS_MIN, TOKENS_MAX, cached.max_tokens);
+    }
     if (models[provider]) patch.models = { [provider]: models[provider] };
     const key = apiKey.trim();
-    const keyProblem = key ? apiKeyProblem(key) : null;
+    const keyProblem = key ? apiKeyProblem(key) : apiKey ? "it is blank" : null;
     if (keyProblem) {
       setStatus({ text: `That is not a valid API key: ${keyProblem}. Nothing was saved.`, err: true });
       setSaving(false);
