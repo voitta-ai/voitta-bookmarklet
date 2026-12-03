@@ -18,6 +18,8 @@
 import { getBackend, bufToB64, b64ToBuf } from "./config.js";
 
 const TUNNEL = "voitta-tunnel";
+// Chrome caps one extension message at 64 MiB of JSON; base64 adds a third.
+const TUNNEL_MAX_BYTES = 40 * 1024 * 1024;
 
 // ── launch ───────────────────────────────────────────────────────────────
 
@@ -79,7 +81,20 @@ chrome.runtime.onConnect.addListener((port) => {
 
   const sockets = new Map(); // id -> WebSocket
   const backendP = getBackend();
-  const send = (m) => { try { port.postMessage(m); } catch { /* relay gone */ } };
+  const send = (m) => {
+    try {
+      port.postMessage(m);
+    } catch (err) {
+      // A fetch response over Chrome's message size limit throws here. Answer
+      // with an error so the page's fetch settles instead of hanging; if the
+      // relay is gone this second send fails too and nothing is waiting.
+      if (m.t === "fetch-res" && m.b64 != null) {
+        try {
+          port.postMessage({ t: "fetch-res", id: m.id, error: `response too large for the extension tunnel: ${err?.message || err}` });
+        } catch { /* relay gone */ }
+      }
+    }
+  };
 
   port.onMessage.addListener(async (d) => {
     const backend = await backendP;
@@ -126,6 +141,14 @@ async function relayFetch(d, backend, site, send) {
   if (d.b64 != null && init.method !== "GET" && init.method !== "HEAD") init.body = b64ToBuf(d.b64);
   try {
     const r = await fetch(target.href, init);
+    // The whole body crosses as one base64 message; refuse what cannot fit
+    // before buffering it, so the worker is not loaded with it for nothing.
+    const declared = Number(r.headers.get("content-length") || 0);
+    if (declared > TUNNEL_MAX_BYTES) {
+      try { await r.body?.cancel(); } catch { /* already closed */ }
+      send({ t: "fetch-res", id: d.id, error: `response too large for the extension tunnel (${declared} bytes, limit ${TUNNEL_MAX_BYTES})` });
+      return;
+    }
     const buf = await r.arrayBuffer();
     const h = {};
     r.headers.forEach((v, k) => { h[k] = v; });

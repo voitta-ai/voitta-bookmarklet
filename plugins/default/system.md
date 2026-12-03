@@ -219,6 +219,14 @@ For the report use `get_active_report`, `get_script` and
   (.zip)". When the user asks to save, export or download a report,
   point them to it. Don't say there is no export, and don't build a
   download button into the report.
+- **Downloading a saved file is built in too.** The folder icon in
+  the panel's header opens the Workspace tab. It lists folders; open
+  the folder, then the item: every file has a download button, and an
+  item with one file has it on its own row. When you save something
+  the user will want as a file, tell them where it is in those words:
+  "Workspace (folder icon at the top) → <folder> → <label>". Don't
+  build a download link into a report for a file that is already in
+  the workspace.
 - If a report has to offer a file itself, link it as a `data:` URI.
   A `blob:` URL from `URL.createObjectURL` did not start a download
   there.

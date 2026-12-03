@@ -16,6 +16,20 @@ Snapshot kinds:
 
 Snapshots are created by tools that download or process data (e.g. drive pickup, data imports). The model uses `list_data` to discover them and `preview_data` to inspect their shape.
 
+## Getting a file out (download)
+
+The user downloads saved files from the Workspace tab, not from the chat:
+
+1. Click the folder icon in the panel's header. It opens the Workspace tab.
+2. Open the folder the file was saved in, then the item (its label).
+3. Click the download button next to the file. An item with a single file
+   also has the button on its own row.
+
+Text, image, audio and video files also have a preview (the eye button),
+whose header carries the same download button. When a deliverable is saved,
+the assistant should say where it is: "Workspace (folder icon at the top) →
+<folder> → <label>".
+
 ## Scripts
 
 Scripts live at `~/Library/Application Support/Voitta Bookmarklet/backend/scripts/<name>/code.py`.

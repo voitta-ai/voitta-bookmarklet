@@ -551,6 +551,8 @@
 }
 
 .ws-preview-dl-btn {
+  border: none;
+  cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: 8px;
