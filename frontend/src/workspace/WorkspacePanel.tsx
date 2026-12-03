@@ -234,6 +234,7 @@ export default function WorkspacePanel({ backendOrigin, embedded, onClose, onOpe
   const [folders, setFolders] = useState<FolderMeta[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [dlError, setDlError] = useState<string | null>(null);
   const [running, setRunning] = useState<Set<string>>(new Set());
   const [deleting, setDeleting] = useState<Set<string>>(new Set());
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
@@ -321,6 +322,39 @@ export default function WorkspacePanel({ backendOrigin, embedded, onClose, onOpe
   }, [fileUrl]);
 
   const closePreview = useCallback(() => { setPreview(null); setPreviewText(null); }, []);
+
+  // A plain <a href download> to the backend does not download: browsers
+  // ignore `download` on cross-origin links and navigate instead (a text
+  // file opens in the tab, or the backend refuses the cross-site request).
+  // Fetch with credentials, which also goes through the extension's tunnel,
+  // and save from a same-document blob: URL.
+  const downloadFile = useCallback(async (handle: string, filename: string) => {
+    setDlError(null);
+    try {
+      const res = await fetch(fileUrl(handle, filename), { credentials: "include" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const href = URL.createObjectURL(await res.blob());
+      const a = document.createElement("a");
+      a.href = href;
+      a.download = filename;
+      a.style.display = "none";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(href), 60_000);
+    } catch (err) {
+      setDlError(`Could not download ${filename}: ${err instanceof Error ? err.message : err}`);
+    }
+  }, [fileUrl]);
+
+  function renderDownloadButton(handle: string, filename: string, className = "ws-act ws-act-dl") {
+    return (
+      <button className={className} type="button" title={`Download ${filename}`} aria-label={`Download ${filename}`}
+        onClick={e => { e.stopPropagation(); void downloadFile(handle, filename); }}>
+        <DownloadIcon />
+      </button>
+    );
+  }
 
   useEffect(() => {
     if (!preview || !isText(preview.filename)) return;
@@ -545,6 +579,7 @@ export default function WorkspacePanel({ backendOrigin, embedded, onClose, onOpe
           <span className="ws-row-name" title={d.name}>{d.name}</span>
           <span className="ws-row-meta">{fmtBytes(d.bytes)}</span>
           <span className="ws-row-meta ws-row-date">{fmtDate(d.created_at)}</span>
+          {d.files?.length === 1 && renderDownloadButton(d.handle, d.files[0].name)}
           {folders.length > 0 && (
             <div className="ws-move-wrap">
               <button className="ws-act ws-act-move" type="button" title="Move to folder"
@@ -573,13 +608,12 @@ export default function WorkspacePanel({ backendOrigin, embedded, onClose, onOpe
                 {f.variant && <span className="ws-file-variant">{f.variant}</span>}
                 <span className="ws-file-name" title={f.name}>{f.name}</span>
                 <span className="ws-file-size">{fmtBytes(f.bytes)}</span>
-                {canPreview(f.name) ? (
+                {canPreview(f.name) && (
                   <button className="ws-act ws-act-preview" type="button" title="Preview" onClick={() => openPreview(d.handle, f.name)}>
                     <EyeIcon />
                   </button>
-                ) : (
-                  <a href={fileUrl(d.handle, f.name)} download={f.name} className="ws-act ws-act-dl" title="Download"><DownloadIcon /></a>
                 )}
+                {renderDownloadButton(d.handle, f.name)}
               </li>
             ))}
           </ul>
@@ -639,7 +673,9 @@ export default function WorkspacePanel({ backendOrigin, embedded, onClose, onOpe
     }
     return (
       <div className="ws-preview-download">
-        <a href={url} download={filename} className="ws-preview-dl-btn"><DownloadIcon /> Download {filename}</a>
+        <button type="button" className="ws-preview-dl-btn" onClick={() => void downloadFile(p.handle, filename)}>
+          <DownloadIcon /> Download {filename}
+        </button>
       </div>
     );
   }
@@ -649,7 +685,7 @@ export default function WorkspacePanel({ backendOrigin, embedded, onClose, onOpe
       <div className="ws-preview-modal" onClick={e => e.stopPropagation()}>
         <div className="ws-preview-header">
           <span className="ws-preview-title" title={preview.filename}>{preview.filename}</span>
-          <a href={preview.url} download={preview.filename} className="ws-hbtn" title="Download" onClick={e => e.stopPropagation()}><DownloadIcon /></a>
+          {renderDownloadButton(preview.handle, preview.filename, "ws-hbtn")}
           <button className="ws-hbtn" type="button" title="Close (Esc)" onClick={closePreview}>×</button>
         </div>
         <div className="ws-preview-body">{renderPreviewContent(preview)}</div>
@@ -667,6 +703,7 @@ export default function WorkspacePanel({ backendOrigin, embedded, onClose, onOpe
       <>
         {loading && <div className="ws-empty">Loading…</div>}
         {error && <div className="ws-empty ws-error">{error}</div>}
+        {dlError && <div className="ws-empty ws-error">{dlError}</div>}
         {!loading && !error && isEmpty && <div className="ws-empty">No scripts or data snapshots yet.</div>}
 
         {/* New folder form */}
