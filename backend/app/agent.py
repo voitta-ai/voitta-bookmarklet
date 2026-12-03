@@ -53,6 +53,17 @@ logger = logging.getLogger(__name__)
 
 MAX_TOOL_RESULT_BYTES = 32_000
 
+#: A tool that fails this many times in a row with the same error is not
+#: run again in the turn. Without it a broken tool (a page whose CSP blocks
+#: screenshots, say) costs one model call per retry until
+#: ``max_tool_iterations``.
+REPEAT_ERROR_LIMIT = 3
+
+
+def _error_signature(res: ToolResult) -> str:
+    err = res.error or {}
+    return f"{err.get('kind')}: {err.get('message')}"
+
 
 def _tool_result_text(result: Any) -> str:
     text = (
@@ -269,6 +280,10 @@ async def run_turn(*, messages: list[LlmMessage], run: RunContext) -> None:
     ]
     max_iters = run.max_tool_iterations
     max_tokens = run.max_tokens
+    # tool name -> (signature of its last error, consecutive repeats)
+    failing: dict[str, tuple[str, int]] = {}
+    # tool name -> the error it kept failing with
+    blocked: dict[str, str] = {}
 
     for iteration in range(max_iters):
         # Per-iteration accumulated blocks, indexed by provider block_index.
@@ -374,18 +389,47 @@ async def run_turn(*, messages: list[LlmMessage], run: RunContext) -> None:
             for idx in sorted(blocks_by_index)
             if blocks_by_index[idx]["type"] == "tool_use"
         ]
-        if run.dispatch is not None:
-            dispatch = run.dispatch
-            calls = [
-                dispatch(tu["name"], dict(tu.get("input") or {}), ctx, tu["id"])
-                for _, tu in tool_uses
-            ]
-        else:
-            calls = [
-                registry.dispatch(tu["name"], dict(tu.get("input") or {}), ctx)
-                for _, tu in tool_uses
-            ]
-        results = await asyncio.gather(*calls)
+        async def _refused(name: str) -> ToolResult:
+            return ToolResult(ok=False, error={
+                "kind": "tool_disabled",
+                "message": (
+                    f"{name} is disabled for the rest of this turn: it failed "
+                    f"{REPEAT_ERROR_LIMIT} times in a row with: {blocked[name]}"
+                ),
+            })
+
+        def _call(tu: dict[str, Any]) -> Awaitable[ToolResult]:
+            if tu["name"] in blocked:
+                return _refused(tu["name"])
+            if run.dispatch is not None:
+                return run.dispatch(tu["name"], dict(tu.get("input") or {}), ctx, tu["id"])
+            return registry.dispatch(tu["name"], dict(tu.get("input") or {}), ctx)
+
+        # A call to a tool already disabled ends the turn after this round.
+        retried_blocked = sorted({tu["name"] for _, tu in tool_uses if tu["name"] in blocked})
+        results = list(await asyncio.gather(*(_call(tu) for _, tu in tool_uses)))
+
+        for i, ((_, tu), res) in enumerate(zip(tool_uses, results)):
+            name = tu["name"]
+            if name in blocked:
+                continue
+            if res.ok:
+                failing.pop(name, None)
+                continue
+            sig = _error_signature(res)
+            prev_sig, count = failing.get(name, ("", 0))
+            count = count + 1 if sig == prev_sig else 1
+            failing[name] = (sig, count)
+            if count >= REPEAT_ERROR_LIMIT:
+                blocked[name] = sig
+                err = dict(res.error or {})
+                err["message"] = (
+                    f"{err.get('message') or 'tool failed'} -- {name} has now "
+                    f"failed this way {REPEAT_ERROR_LIMIT} times in a row and is "
+                    "disabled for the rest of this turn. Do not "
+                    "call it again; tell the user what failed."
+                )
+                results[i] = ToolResult(ok=False, error=err, latency_ms=res.latency_ms)
 
         tool_result_blocks: list[dict[str, Any]] = []
         for (block_idx, tu), res in zip(tool_uses, results):
@@ -693,6 +737,14 @@ async def run_turn(*, messages: list[LlmMessage], run: RunContext) -> None:
 
         messages.append(LlmMessage(role="assistant", content=assistant_content))
         messages.append(LlmMessage(role="user", content=tool_result_blocks))
+
+        if retried_blocked:
+            reasons = "; ".join(f"**{n}**: {blocked[n]}" for n in retried_blocked)
+            await sink.notice(
+                f"Stopped this turn: the model kept calling a tool that "
+                f"fails the same way every time ({reasons})."
+            )
+            return
 
     # If we hit the iteration cap, surface it instead of silently dropping.
     await sink.notice(f"⚠️ tool-use loop exceeded {max_iters} iterations")
