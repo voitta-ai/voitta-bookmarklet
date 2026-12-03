@@ -49,7 +49,15 @@ async def put_settings(patch: SettingsPatch) -> dict:
     if patch.api_keys:
         trimmed = {}
         for provider, value in patch.api_keys.items():
-            value = value.strip()
+            # Only an exactly empty string clears a key; a value that trims
+            # to nothing is a bad paste, not a deletion request.
+            stripped = value.strip()
+            if value and not stripped:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"That is not a valid {provider} API key: it is blank. Nothing was saved.",
+                )
+            value = stripped
             problem = value and user_settings.api_key_problem(value)
             if problem:
                 raise HTTPException(

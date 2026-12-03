@@ -230,9 +230,6 @@ export async function saveSettings(
     credentials: "include",
   });
   if (!res.ok) {
-    // Undo the optimistic update, so a refused key does not show as saved.
-    cache = previous;
-    notify();
     let detail = `HTTP ${res.status}`;
     try {
       const body = (await res.json()) as { detail?: unknown };
@@ -240,6 +237,16 @@ export async function saveSettings(
     } catch {
       // not JSON; keep the status line
     }
+    // Undo the optimistic update, so a refused key does not show as saved.
+    // Re-read the server's state rather than restoring the pre-save
+    // snapshot: another save may have succeeded while this one was pending.
+    try {
+      const fresh = await fetch(`${backendOrigin}/api/settings`, { credentials: "include" });
+      cache = fresh.ok ? normalise((await fresh.json()) as Partial<PublicSettings>) : previous;
+    } catch {
+      cache = previous;
+    }
+    notify();
     throw new Error(detail);
   }
   cache = normalise((await res.json()) as Partial<PublicSettings>);
