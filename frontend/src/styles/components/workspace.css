@@ -118,6 +118,28 @@
 .ws-expand-btn:hover { color: var(--voitta-text); background: var(--voitta-accent-tint); }
 .ws-expand-spacer { width: 14px; flex-shrink: 0; }
 
+/* Data columns: fixed widths so the sort header lines up with the rows. */
+.ws-col-size { width: 64px; text-align: right; }
+.ws-col-date { width: 44px; text-align: right; }
+.ws-icon-spacer { width: 16px; flex-shrink: 0; }
+.ws-act-spacer { width: 24px; flex-shrink: 0; }
+.ws-sort-head { min-height: 22px; padding-top: 0; padding-bottom: 0; }
+.ws-sort-head:hover { background: none; }
+.ws-sort-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--voitta-text-muted);
+  opacity: 1;
+}
+.ws-sort-btn:hover, .ws-sort-btn.active { color: var(--voitta-text); }
+.ws-sort-name { flex: 1; text-align: left; min-width: 120px; }
+
 .ws-file-list {
   list-style: none;
   margin: 0;

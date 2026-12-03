@@ -109,6 +109,28 @@ function fmtBytes(n: number): string {
   return `${(n / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+type SortKey = "date" | "name" | "size";
+interface SortState { key: SortKey; dir: 1 | -1 }
+
+function ts(s: string | null): number {
+  const t = s ? Date.parse(s) : NaN;
+  return Number.isNaN(t) ? 0 : t;
+}
+
+function sortData(items: DataItem[], { key, dir }: SortState): DataItem[] {
+  return [...items].sort((a, b) => {
+    const c = key === "name" ? a.name.localeCompare(b.name)
+      : key === "size" ? a.bytes - b.bytes
+      : ts(a.created_at) - ts(b.created_at);
+    return c * dir;
+  });
+}
+
+// Scripts have no sort header: most recently run first.
+function sortScripts(items: ScriptItem[]): ScriptItem[] {
+  return [...items].sort((a, b) => ts(b.last_run_at) - ts(a.last_run_at));
+}
+
 function fmtDate(s: string | null): string {
   if (!s) return "";
   try { return new Date(s).toLocaleDateString(undefined, { month: "short", day: "numeric" }); }
@@ -231,6 +253,7 @@ export default function WorkspacePanel({ backendOrigin, embedded, onClose, onOpe
   const rootRef = useRef<HTMLDivElement>(null);
   const [scripts, setScripts] = useState<ScriptItem[]>([]);
   const [data, setData] = useState<DataItem[]>([]);
+  const [sort, setSort] = useState<SortState>({ key: "date", dir: -1 });
   const [folders, setFolders] = useState<FolderMeta[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -563,6 +586,34 @@ export default function WorkspacePanel({ backendOrigin, embedded, onClose, onOpe
     );
   }
 
+  function renderSortHead() {
+    const col = (key: SortKey, label: string, cls: string) => {
+      const active = sort.key === key;
+      return (
+        <button type="button" className={`ws-sort-btn ${cls}${active ? " active" : ""}`}
+          aria-sort={active ? (sort.dir === 1 ? "ascending" : "descending") : "none"}
+          title={`Sort by ${label.toLowerCase()}`}
+          onClick={() => setSort(s => s.key === key
+            ? { key, dir: s.dir === 1 ? -1 : 1 }
+            : { key, dir: key === "name" ? 1 : -1 })}>
+          {label}{active ? (sort.dir === 1 ? " \u25B2" : " \u25BC") : ""}
+        </button>
+      );
+    };
+    return (
+      <li className="ws-row ws-sort-head">
+        <span className="ws-expand-spacer" />
+        <span className="ws-icon-spacer" />
+        {col("name", "Name", "ws-sort-name")}
+        {col("size", "Size", "ws-row-meta ws-col-size")}
+        {col("date", "Date", "ws-row-meta ws-col-date")}
+        <span className="ws-act-spacer" />
+        {folders.length > 0 && <span className="ws-act-spacer" />}
+        <span className="ws-act-spacer" />
+      </li>
+    );
+  }
+
   function renderDataRow(d: DataItem) {
     const isExpanded = expanded.has(d.handle);
     const canExpand = (d.files?.length ?? 0) > 0;
@@ -583,9 +634,11 @@ export default function WorkspacePanel({ backendOrigin, embedded, onClose, onOpe
           {src && <span className="ws-badge ws-badge-src" title={`Source: ${src}`}>{src}</span>}
           {badge && <span className={`ws-badge ${badge.cls}`} title={`Asset type: ${badge.text}`}>{badge.text}</span>}
           <span className="ws-row-name" title={d.name}>{d.name}</span>
-          <span className="ws-row-meta">{fmtBytes(d.bytes)}</span>
-          <span className="ws-row-meta ws-row-date">{fmtDate(d.created_at)}</span>
-          {d.files?.length === 1 && renderDownloadButton(d.handle, d.files[0].name)}
+          <span className="ws-row-meta ws-col-size">{fmtBytes(d.bytes)}</span>
+          <span className="ws-row-meta ws-row-date ws-col-date">{fmtDate(d.created_at)}</span>
+          {d.files?.length === 1
+            ? renderDownloadButton(d.handle, d.files[0].name)
+            : <span className="ws-act-spacer" />}
           {folders.length > 0 && (
             <div className="ws-move-wrap">
               <button className="ws-act ws-act-move" type="button" title="Move to folder"
@@ -631,8 +684,8 @@ export default function WorkspacePanel({ backendOrigin, embedded, onClose, onOpe
   // ─── folder section ───────────────────────────────────────────────────────
   function renderFolder(folder: FolderMeta) {
     const isOpen = folderExpanded.has(folder.name);
-    const folderScripts = scripts.filter(s => s.folder_name === folder.name);
-    const folderData = data.filter(d => d.folder_name === folder.name);
+    const folderScripts = sortScripts(scripts.filter(s => s.folder_name === folder.name));
+    const folderData = sortData(data.filter(d => d.folder_name === folder.name), sort);
     const total = folderScripts.length + folderData.length;
     return (
       <div key={folder.name} className="ws-folder-group">
@@ -658,7 +711,7 @@ export default function WorkspacePanel({ backendOrigin, embedded, onClose, onOpe
               <ul className="ws-list">{folderScripts.map(renderScriptRow)}</ul>
             )}
             {folderData.length > 0 && (
-              <ul className="ws-list">{folderData.map(renderDataRow)}</ul>
+              <ul className="ws-list">{renderSortHead()}{folderData.map(renderDataRow)}</ul>
             )}
             {total === 0 && <div className="ws-folder-empty">Empty folder</div>}
           </div>
@@ -702,8 +755,8 @@ export default function WorkspacePanel({ backendOrigin, embedded, onClose, onOpe
   ) : null;
 
   // ─── body ─────────────────────────────────────────────────────────────────
-  const unfolderedScripts = scripts.filter(s => !s.folder_name);
-  const unfolderedData    = data.filter(d => !d.folder_name);
+  const unfolderedScripts = sortScripts(scripts.filter(s => !s.folder_name));
+  const unfolderedData    = sortData(data.filter(d => !d.folder_name), sort);
   const isEmpty = scripts.length === 0 && data.length === 0;
 
   function renderBody() {
@@ -753,7 +806,7 @@ export default function WorkspacePanel({ backendOrigin, embedded, onClose, onOpe
         {!loading && unfolderedData.length > 0 && (
           <section className="ws-section">
             <div className="ws-section-label">Data</div>
-            <ul className="ws-list">{unfolderedData.map(renderDataRow)}</ul>
+            <ul className="ws-list">{renderSortHead()}{unfolderedData.map(renderDataRow)}</ul>
           </section>
         )}
       </>
