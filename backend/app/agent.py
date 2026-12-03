@@ -60,9 +60,21 @@ MAX_TOOL_RESULT_BYTES = 32_000
 REPEAT_ERROR_LIMIT = 3
 
 
+def _failed(res: ToolResult) -> bool:
+    """A raised error, or the ``{"ok": false, ...}`` envelope that scripts,
+    browser primitives and MCP tools return from a normal call."""
+    if not res.ok:
+        return True
+    return isinstance(res.result, dict) and res.result.get("ok") is False
+
+
 def _error_signature(res: ToolResult) -> str:
-    err = res.error or {}
-    return f"{err.get('kind')}: {err.get('message')}"
+    if not res.ok:
+        err = res.error or {}
+        return f"{err.get('kind')}: {err.get('message')}"
+    env = res.result
+    parts = (env.get("status"), env.get("error"), env.get("message"))
+    return ": ".join(str(p) for p in parts if p)
 
 
 def _tool_result_text(result: Any) -> str:
@@ -418,7 +430,7 @@ async def run_turn(*, messages: list[LlmMessage], run: RunContext) -> None:
             if tu["name"] not in blocked:
                 by_tool.setdefault(tu["name"], []).append(i)
         for name, idxs in by_tool.items():
-            if any(results[i].ok for i in idxs):
+            if not all(_failed(results[i]) for i in idxs):
                 failing.pop(name, None)
                 continue
             sigs = {_error_signature(results[i]) for i in idxs}
@@ -429,14 +441,20 @@ async def run_turn(*, messages: list[LlmMessage], run: RunContext) -> None:
             if count >= REPEAT_ERROR_LIMIT:
                 blocked[name] = sig
                 i = idxs[-1]
-                err = dict(results[i].error or {})
-                err["message"] = (
-                    f"{err.get('message') or 'tool failed'} -- {name} has now "
-                    f"failed this way {REPEAT_ERROR_LIMIT} times in a row and is "
-                    "disabled for the rest of this turn. Do not "
-                    "call it again; tell the user what failed."
+                note = (
+                    f"{name} has now failed this way {REPEAT_ERROR_LIMIT} times "
+                    "in a row and is disabled for the rest of this turn. Do "
+                    "not call it again; tell the user what failed."
                 )
-                results[i] = ToolResult(ok=False, error=err, latency_ms=results[i].latency_ms)
+                if results[i].ok:
+                    results[i] = ToolResult(
+                        ok=True, result={**results[i].result, "_disabled": note},
+                        latency_ms=results[i].latency_ms,
+                    )
+                else:
+                    err = dict(results[i].error or {})
+                    err["message"] = f"{err.get('message') or 'tool failed'} -- {note}"
+                    results[i] = ToolResult(ok=False, error=err, latency_ms=results[i].latency_ms)
 
         tool_result_blocks: list[dict[str, Any]] = []
         for (block_idx, tu), res in zip(tool_uses, results):
