@@ -235,6 +235,7 @@ export default function WorkspacePanel({ backendOrigin, embedded, onClose, onOpe
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [dlError, setDlError] = useState<string | null>(null);
+  const [downloading, setDownloading] = useState<Set<string>>(new Set());
   const [running, setRunning] = useState<Set<string>>(new Set());
   const [deleting, setDeleting] = useState<Set<string>>(new Set());
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
@@ -329,7 +330,9 @@ export default function WorkspacePanel({ backendOrigin, embedded, onClose, onOpe
   // Fetch with credentials, which also goes through the extension's tunnel,
   // and save from a same-document blob: URL.
   const downloadFile = useCallback(async (handle: string, filename: string) => {
+    const key = `${handle}/${filename}`;
     setDlError(null);
+    setDownloading(s => new Set(s).add(key));
     try {
       const res = await fetch(fileUrl(handle, filename), { credentials: "include" });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -344,12 +347,15 @@ export default function WorkspacePanel({ backendOrigin, embedded, onClose, onOpe
       setTimeout(() => URL.revokeObjectURL(href), 60_000);
     } catch (err) {
       setDlError(`Could not download ${filename}: ${err instanceof Error ? err.message : err}`);
+    } finally {
+      setDownloading(s => { const n = new Set(s); n.delete(key); return n; });
     }
   }, [fileUrl]);
 
   function renderDownloadButton(handle: string, filename: string, className = "ws-act ws-act-dl") {
     return (
       <button className={className} type="button" title={`Download ${filename}`} aria-label={`Download ${filename}`}
+        disabled={downloading.has(`${handle}/${filename}`)}
         onClick={e => { e.stopPropagation(); void downloadFile(handle, filename); }}>
         <DownloadIcon />
       </button>
@@ -673,7 +679,8 @@ export default function WorkspacePanel({ backendOrigin, embedded, onClose, onOpe
     }
     return (
       <div className="ws-preview-download">
-        <button type="button" className="ws-preview-dl-btn" onClick={() => void downloadFile(p.handle, filename)}>
+        <button type="button" className="ws-preview-dl-btn" disabled={downloading.has(`${p.handle}/${filename}`)}
+          onClick={() => void downloadFile(p.handle, filename)}>
           <DownloadIcon /> Download {filename}
         </button>
       </div>
@@ -688,6 +695,7 @@ export default function WorkspacePanel({ backendOrigin, embedded, onClose, onOpe
           {renderDownloadButton(preview.handle, preview.filename, "ws-hbtn")}
           <button className="ws-hbtn" type="button" title="Close (Esc)" onClick={closePreview}>×</button>
         </div>
+        {dlError && <div className="ws-empty ws-error">{dlError}</div>}
         <div className="ws-preview-body">{renderPreviewContent(preview)}</div>
       </div>
     </div>

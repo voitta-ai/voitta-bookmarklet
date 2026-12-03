@@ -79,7 +79,20 @@ chrome.runtime.onConnect.addListener((port) => {
 
   const sockets = new Map(); // id -> WebSocket
   const backendP = getBackend();
-  const send = (m) => { try { port.postMessage(m); } catch { /* relay gone */ } };
+  const send = (m) => {
+    try {
+      port.postMessage(m);
+    } catch (err) {
+      // A fetch response over Chrome's message size limit throws here. Answer
+      // with an error so the page's fetch settles instead of hanging; if the
+      // relay is gone this second send fails too and nothing is waiting.
+      if (m.t === "fetch-res" && m.b64 != null) {
+        try {
+          port.postMessage({ t: "fetch-res", id: m.id, error: `response too large for the extension tunnel: ${err?.message || err}` });
+        } catch { /* relay gone */ }
+      }
+    }
+  };
 
   port.onMessage.addListener(async (d) => {
     const backend = await backendP;
