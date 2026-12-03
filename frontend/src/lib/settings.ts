@@ -190,6 +190,7 @@ export async function saveSettings(
   backendOrigin: string,
   patch: SettingsPatch,
 ): Promise<PublicSettings> {
+  const previous = cache;
   // Optimistic local update so the UI reflects the change before the
   // round-trip lands. api_keys → has_api_keys (we never cache the
   // plaintext).
@@ -222,15 +223,52 @@ export async function saveSettings(
   cache = next;
   notify();
 
-  const res = await fetch(`${backendOrigin}/api/settings`, {
-    method: "PUT",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(patch),
-    credentials: "include",
-  });
-  if (res.ok) {
-    cache = normalise((await res.json()) as Partial<PublicSettings>);
-    notify();
+  let res: Response | null = null;
+  let detail = "";
+  try {
+    res = await fetch(`${backendOrigin}/api/settings`, {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(patch),
+      credentials: "include",
+    });
+  } catch (err) {
+    detail = `Could not reach the backend: ${err}`;
   }
+  if (!res || !res.ok) {
+    if (res) {
+      detail = `HTTP ${res.status}`;
+      try {
+        const body = (await res.json()) as { detail?: unknown };
+        if (typeof body.detail === "string") detail = body.detail;
+      } catch {
+        // not JSON; keep the status line
+      }
+    }
+    // Undo the optimistic update, so a refused key does not show as saved.
+    // Re-read the server's state rather than restoring the pre-save
+    // snapshot: another save may have succeeded while this one was pending.
+    try {
+      const fresh = await fetch(`${backendOrigin}/api/settings`, { credentials: "include" });
+      cache = fresh.ok ? normalise((await fresh.json()) as Partial<PublicSettings>) : previous;
+    } catch {
+      cache = previous;
+    }
+    notify();
+    throw new Error(detail);
+  }
+  cache = normalise((await res.json()) as Partial<PublicSettings>);
+  notify();
   return cache;
+}
+
+/**
+ * Why ``value`` cannot be an API key, or null. Mirrors
+ * ``app.settings.api_key_problem``: only rejects what no key can contain.
+ * Callers trim surrounding whitespace first.
+ */
+export function apiKeyProblem(value: string): string | null {
+  if (/\s/.test(value)) return "it contains spaces or line breaks";
+  if (/[^\x21-\x7e]/.test(value)) return "it contains characters that are not plain ASCII";
+  return null;
 }

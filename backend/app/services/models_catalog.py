@@ -155,7 +155,13 @@ async def _fetch_live(provider: str, credential: str) -> list[str]:
 # ---- public API ---------------------------------------------------------
 
 
-def _result(models: list[str], default: str | None, source: str, fetched_at: float | None) -> dict[str, Any]:
+def _result(
+    models: list[str],
+    default: str | None,
+    source: str,
+    fetched_at: float | None,
+    error: str | None = None,
+) -> dict[str, Any]:
     if not default or default not in models:
         default = models[0] if models else default or ""
     return {
@@ -163,15 +169,35 @@ def _result(models: list[str], default: str | None, source: str, fetched_at: flo
         "default": default,
         "source": source,
         "fetched_at": fetched_at,
+        "error": error,
     }
+
+
+def _fetch_error(exc: Exception) -> str:
+    """``key_rejected`` when the provider refused the credential (401/403),
+    otherwise ``unreachable``."""
+    status = getattr(exc, "status_code", None)
+    if status is None:
+        status = getattr(getattr(exc, "response", None), "status_code", None)
+    return "key_rejected" if status in (401, 403) else "unreachable"
+
+
+def _fallback(provider: str, entry: dict | None, error: str) -> dict[str, Any]:
+    if entry is not None and entry.get("models"):
+        return _result(entry.get("models") or [], entry.get("default"), "cache", entry.get("fetched_at"), error)
+    snap = _snapshot_for(provider)
+    return _result(snap["models"], snap["default"], "snapshot", None, error)
 
 
 async def list_models(provider: str, *, force: bool = False) -> dict[str, Any]:
     """Resolve a provider's model catalog under the cache-first policy.
 
-    Returns ``{models, default, source, fetched_at}`` where ``source`` is
-    ``"live"`` | ``"cache"`` | ``"snapshot"``. Never raises — a failed live
-    fetch degrades to last-known cache, then the bundled snapshot.
+    Returns ``{models, default, source, fetched_at, error}`` where
+    ``source`` is ``"live"`` | ``"cache"`` | ``"snapshot"``. Never raises — a
+    failed live fetch degrades to last-known cache, then the bundled
+    snapshot, with ``error`` set to ``key_invalid`` (saved credential cannot
+    be sent at all), ``key_rejected`` (provider answered 401/403) or
+    ``unreachable``.
     """
     if provider not in _ALL_PROVIDERS:
         return _result([], None, "snapshot", None)
@@ -201,6 +227,13 @@ async def list_models(provider: str, *, force: bool = False) -> dict[str, Any]:
         snap = _snapshot_for(provider)
         return _result(snap["models"], snap["default"], "snapshot", None)
 
+    # A credential that cannot go in an HTTP header fails every request
+    # before it is sent; say so instead of attempting the fetch.
+    from app.settings import api_key_problem
+
+    if api_key_problem(credential):
+        return _fallback(provider, entry, "key_invalid")
+
     # Credential present and (missing | stale | forced | changed fp) → fetch live.
     try:
         models = await _fetch_live(provider, credential)
@@ -221,12 +254,9 @@ async def list_models(provider: str, *, force: bool = False) -> dict[str, Any]:
             }
             _persist_cache()
         return _result(models, default, "live", fetched_at)
-    except Exception:
+    except Exception as exc:
         logger.warning("models_catalog: live fetch failed for %s; falling back", provider, exc_info=True)
-        if entry is not None and entry.get("models"):
-            return _result(entry.get("models") or [], entry.get("default"), "cache", entry.get("fetched_at"))
-        snap = _snapshot_for(provider)
-        return _result(snap["models"], snap["default"], "snapshot", None)
+        return _fallback(provider, entry, _fetch_error(exc))
 
 
 def invalidate(provider: str) -> None:

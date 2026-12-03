@@ -316,6 +316,21 @@ def _agent_sdk_status() -> dict[str, Any]:
         return {"available": False, "has_token": False}
 
 
+def api_key_problem(value: str) -> str | None:
+    """Why ``value`` cannot be an API key, or None if it could be one.
+
+    Only rejects what no provider's key can contain: whitespace inside the
+    value, or anything outside printable ASCII. HTTP header values must be
+    ASCII, so such a key fails every request before it leaves the machine.
+    Callers trim surrounding whitespace first.
+    """
+    if any(c.isspace() for c in value):
+        return "it contains spaces or line breaks"
+    if any(not (0x21 <= ord(c) <= 0x7E) for c in value):
+        return "it contains characters that are not plain ASCII"
+    return None
+
+
 def api_key_for(provider: str) -> str | None:
     """Look up the saved API key for a single provider, or None."""
     return (load().get("api_keys") or {}).get(provider) or None

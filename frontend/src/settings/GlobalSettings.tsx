@@ -8,6 +8,7 @@
 import { useEffect, useState } from "react";
 import {
   AGENT_SDK_PROVIDER,
+  apiKeyProblem,
   bootstrapSettings,
   saveSettings,
   type Layout,
@@ -34,6 +35,18 @@ export const PROVIDERS: { id: ProviderId; label: string }[] = [
 
 const MODEL_FILTER_THRESHOLD = 20;
 
+const TOKENS_MIN = 256;
+const TOKENS_MAX = 200000;
+const ITERS_MIN = 1;
+const ITERS_MAX = 200;
+
+/** Typed text -> integer within [min, max]; ``fallback`` when not a number. */
+function clampInt(text: string, min: number, max: number, fallback: number): number {
+  const n = Math.round(Number(text));
+  if (text.trim() === "" || !Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, n));
+}
+
 const KEY_PLACEHOLDER: Record<ProviderId, string> = {
   anthropic: "sk-ant-...",
   openai: "sk-...",
@@ -55,8 +68,10 @@ export default function GlobalSettings({ backendOrigin }: Props) {
   const [models, setModels] = useState<Record<string, string>>(cached.models);
   const [layout, setLayout] = useState<Layout>(cached.layout);
   const [theme, setTheme] = useState<Theme>(cached.theme);
-  const [maxToolIters, setMaxToolIters] = useState<number>(cached.max_tool_iterations);
-  const [maxTokens, setMaxTokens] = useState<number>(cached.max_tokens);
+  // Kept as typed text and clamped on blur / save: clamping on every
+  // keystroke made it impossible to backspace through a value below the min.
+  const [maxToolIters, setMaxToolIters] = useState<string>(String(cached.max_tool_iterations));
+  const [maxTokens, setMaxTokens] = useState<string>(String(cached.max_tokens));
   const [apiKey, setApiKey] = useState("");
   const [hasKey, setHasKey] = useState<Record<string, boolean>>(cached.has_api_keys);
   const [saving, setSaving] = useState(false);
@@ -100,22 +115,33 @@ export default function GlobalSettings({ backendOrigin }: Props) {
     setModels(cached.models);
     setLayout(cached.layout);
     setTheme(cached.theme);
-    setMaxToolIters(cached.max_tool_iterations);
-    setMaxTokens(cached.max_tokens);
+    setMaxToolIters(String(cached.max_tool_iterations));
+    setMaxTokens(String(cached.max_tokens));
     setHasKey(cached.has_api_keys);
   }, [cached]);
 
   async function onSave() {
     setSaving(true);
     setStatus(null);
-    const patch: SettingsPatch = {
-      provider, layout, theme,
-      max_tool_iterations: maxToolIters,
-      max_tokens: maxTokens,
-    };
+    const patch: SettingsPatch = { provider, layout, theme };
+    // Send a limit only when it was edited, so saving an unrelated setting
+    // never re-clamps a value saved earlier outside today's range.
+    if (maxToolIters !== String(cached.max_tool_iterations)) {
+      patch.max_tool_iterations = clampInt(maxToolIters, ITERS_MIN, ITERS_MAX, cached.max_tool_iterations);
+    }
+    if (maxTokens !== String(cached.max_tokens)) {
+      patch.max_tokens = clampInt(maxTokens, TOKENS_MIN, TOKENS_MAX, cached.max_tokens);
+    }
     if (models[provider]) patch.models = { [provider]: models[provider] };
-    if (apiKey) patch.api_keys = { [provider]: apiKey };
-    const keyWasSet = Boolean(apiKey);
+    const key = apiKey.trim();
+    const keyProblem = key ? apiKeyProblem(key) : apiKey ? "it is blank" : null;
+    if (keyProblem) {
+      setStatus({ text: `That is not a valid API key: ${keyProblem}. Nothing was saved.`, err: true });
+      setSaving(false);
+      return;
+    }
+    if (key) patch.api_keys = { [provider]: key };
+    const keyWasSet = Boolean(key);
     try {
       await saveSettings(backendOrigin, patch);
       setApiKey("");
@@ -124,7 +150,7 @@ export default function GlobalSettings({ backendOrigin }: Props) {
       // force past the TTL so the dropdown updates immediately.
       if (keyWasSet) void loadModels(provider, { force: true });
     } catch (err) {
-      setStatus({ text: `Error: ${err}`, err: true });
+      setStatus({ text: err instanceof Error ? err.message : `Error: ${err}`, err: true });
     } finally {
       setSaving(false);
     }
@@ -345,7 +371,18 @@ export default function GlobalSettings({ backendOrigin }: Props) {
         {pinnedButGone && !filtering && <option value="_custom">custom: {model}</option>}
       </select>
       <p className="muted" style={{ marginTop: 4 }}>
-        {catalog.source === "snapshot"
+        {catalog.error === "key_invalid" ? (
+          <span className="err">
+            The saved key can't be a valid key (it has spaces or non-ASCII characters), so the provider was not
+            contacted. Clear it and paste the key again. Showing the{" "}
+            {catalog.source === "cache" ? "last synced" : "built-in"} list.
+          </span>
+        ) : catalog.error === "key_rejected" ? (
+          <span className="err">
+            The provider rejected the saved key. Check or replace it. Showing the{" "}
+            {catalog.source === "cache" ? "last synced" : "built-in"} list.
+          </span>
+        ) : catalog.source === "snapshot"
           ? isBrain
             ? "Built-in list (the subscription engine doesn't expose a live model list)."
             : providerHasKey
@@ -402,11 +439,12 @@ export default function GlobalSettings({ backendOrigin }: Props) {
       <input
         id="vb-max-tokens"
         type="number"
-        min={256}
-        max={200000}
+        min={TOKENS_MIN}
+        max={TOKENS_MAX}
         step={1024}
         value={maxTokens}
-        onChange={(e) => setMaxTokens(Math.max(256, Number(e.target.value) || 256))}
+        onChange={(e) => setMaxTokens(e.target.value)}
+        onBlur={() => setMaxTokens(String(clampInt(maxTokens, TOKENS_MIN, TOKENS_MAX, cached.max_tokens)))}
       />
       <p className="muted">
         Per-call response cap sent to the LLM as max_tokens. When the model
@@ -418,10 +456,11 @@ export default function GlobalSettings({ backendOrigin }: Props) {
       <input
         id="vb-max-tool-iters"
         type="number"
-        min={1}
-        max={200}
+        min={ITERS_MIN}
+        max={ITERS_MAX}
         value={maxToolIters}
-        onChange={(e) => setMaxToolIters(Math.max(1, Number(e.target.value) || 1))}
+        onChange={(e) => setMaxToolIters(e.target.value)}
+        onBlur={() => setMaxToolIters(String(clampInt(maxToolIters, ITERS_MIN, ITERS_MAX, cached.max_tool_iterations)))}
       />
       <p className="muted">
         Hard cap on tool calls the agent can chain in a single turn before
