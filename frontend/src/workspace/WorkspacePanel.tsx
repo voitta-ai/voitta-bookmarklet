@@ -126,11 +126,9 @@ function sortData(items: DataItem[], { key, dir }: SortState): DataItem[] {
   });
 }
 
-function sortScripts(items: ScriptItem[], { key, dir }: SortState): ScriptItem[] {
-  return [...items].sort((a, b) => {
-    const c = key === "name" ? a.title.localeCompare(b.title) : ts(a.last_run_at) - ts(b.last_run_at);
-    return c * dir;
-  });
+// Scripts have no sort header: most recently run first.
+function sortScripts(items: ScriptItem[]): ScriptItem[] {
+  return [...items].sort((a, b) => ts(b.last_run_at) - ts(a.last_run_at));
 }
 
 function fmtDate(s: string | null): string {
@@ -686,7 +684,7 @@ export default function WorkspacePanel({ backendOrigin, embedded, onClose, onOpe
   // ─── folder section ───────────────────────────────────────────────────────
   function renderFolder(folder: FolderMeta) {
     const isOpen = folderExpanded.has(folder.name);
-    const folderScripts = sortScripts(scripts.filter(s => s.folder_name === folder.name), sort);
+    const folderScripts = sortScripts(scripts.filter(s => s.folder_name === folder.name));
     const folderData = sortData(data.filter(d => d.folder_name === folder.name), sort);
     const total = folderScripts.length + folderData.length;
     return (
@@ -757,7 +755,7 @@ export default function WorkspacePanel({ backendOrigin, embedded, onClose, onOpe
   ) : null;
 
   // ─── body ─────────────────────────────────────────────────────────────────
-  const unfolderedScripts = sortScripts(scripts.filter(s => !s.folder_name), sort);
+  const unfolderedScripts = sortScripts(scripts.filter(s => !s.folder_name));
   const unfolderedData    = sortData(data.filter(d => !d.folder_name), sort);
   const isEmpty = scripts.length === 0 && data.length === 0;
 
