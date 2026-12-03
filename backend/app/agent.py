@@ -405,31 +405,38 @@ async def run_turn(*, messages: list[LlmMessage], run: RunContext) -> None:
                 return run.dispatch(tu["name"], dict(tu.get("input") or {}), ctx, tu["id"])
             return registry.dispatch(tu["name"], dict(tu.get("input") or {}), ctx)
 
-        # A call to a tool already disabled ends the turn after this round.
+        # If every call this round was to a disabled tool, the turn ends
+        # after this round: the model is only repeating itself.
+        all_refused = all(tu["name"] in blocked for _, tu in tool_uses)
         retried_blocked = sorted({tu["name"] for _, tu in tool_uses if tu["name"] in blocked})
         results = list(await asyncio.gather(*(_call(tu) for _, tu in tool_uses)))
 
-        for i, ((_, tu), res) in enumerate(zip(tool_uses, results)):
-            name = tu["name"]
-            if name in blocked:
-                continue
-            if res.ok:
+        # One streak step per tool per round, so parallel calls to the same
+        # tool cannot use up the limit before the model has seen an error.
+        by_tool: dict[str, list[int]] = {}
+        for i, (_, tu) in enumerate(tool_uses):
+            if tu["name"] not in blocked:
+                by_tool.setdefault(tu["name"], []).append(i)
+        for name, idxs in by_tool.items():
+            if any(results[i].ok for i in idxs):
                 failing.pop(name, None)
                 continue
-            sig = _error_signature(res)
+            sigs = {_error_signature(results[i]) for i in idxs}
+            sig = _error_signature(results[idxs[-1]])
             prev_sig, count = failing.get(name, ("", 0))
-            count = count + 1 if sig == prev_sig else 1
+            count = count + 1 if len(sigs) == 1 and sig == prev_sig else 1
             failing[name] = (sig, count)
             if count >= REPEAT_ERROR_LIMIT:
                 blocked[name] = sig
-                err = dict(res.error or {})
+                i = idxs[-1]
+                err = dict(results[i].error or {})
                 err["message"] = (
                     f"{err.get('message') or 'tool failed'} -- {name} has now "
                     f"failed this way {REPEAT_ERROR_LIMIT} times in a row and is "
                     "disabled for the rest of this turn. Do not "
                     "call it again; tell the user what failed."
                 )
-                results[i] = ToolResult(ok=False, error=err, latency_ms=res.latency_ms)
+                results[i] = ToolResult(ok=False, error=err, latency_ms=results[i].latency_ms)
 
         tool_result_blocks: list[dict[str, Any]] = []
         for (block_idx, tu), res in zip(tool_uses, results):
@@ -738,7 +745,7 @@ async def run_turn(*, messages: list[LlmMessage], run: RunContext) -> None:
         messages.append(LlmMessage(role="assistant", content=assistant_content))
         messages.append(LlmMessage(role="user", content=tool_result_blocks))
 
-        if retried_blocked:
+        if all_refused:
             reasons = "; ".join(f"**{n}**: {blocked[n]}" for n in retried_blocked)
             await sink.notice(
                 f"Stopped this turn: the model kept calling a tool that "
