@@ -8,6 +8,7 @@
 import { useEffect, useState } from "react";
 import {
   AGENT_SDK_PROVIDER,
+  apiKeyProblem,
   bootstrapSettings,
   saveSettings,
   type Layout,
@@ -114,8 +115,15 @@ export default function GlobalSettings({ backendOrigin }: Props) {
       max_tokens: maxTokens,
     };
     if (models[provider]) patch.models = { [provider]: models[provider] };
-    if (apiKey) patch.api_keys = { [provider]: apiKey };
-    const keyWasSet = Boolean(apiKey);
+    const key = apiKey.trim();
+    const keyProblem = key ? apiKeyProblem(key) : null;
+    if (keyProblem) {
+      setStatus({ text: `That is not a valid API key: ${keyProblem}. Nothing was saved.`, err: true });
+      setSaving(false);
+      return;
+    }
+    if (key) patch.api_keys = { [provider]: key };
+    const keyWasSet = Boolean(key);
     try {
       await saveSettings(backendOrigin, patch);
       setApiKey("");
@@ -124,7 +132,7 @@ export default function GlobalSettings({ backendOrigin }: Props) {
       // force past the TTL so the dropdown updates immediately.
       if (keyWasSet) void loadModels(provider, { force: true });
     } catch (err) {
-      setStatus({ text: `Error: ${err}`, err: true });
+      setStatus({ text: err instanceof Error ? err.message : `Error: ${err}`, err: true });
     } finally {
       setSaving(false);
     }
@@ -345,7 +353,18 @@ export default function GlobalSettings({ backendOrigin }: Props) {
         {pinnedButGone && !filtering && <option value="_custom">custom: {model}</option>}
       </select>
       <p className="muted" style={{ marginTop: 4 }}>
-        {catalog.source === "snapshot"
+        {catalog.error === "key_invalid" ? (
+          <span className="err">
+            The saved key can't be a valid key (it has spaces or non-ASCII characters), so the provider was not
+            contacted. Clear it and paste the key again. Showing the{" "}
+            {catalog.source === "cache" ? "last synced" : "built-in"} list.
+          </span>
+        ) : catalog.error === "key_rejected" ? (
+          <span className="err">
+            The provider rejected the saved key. Check or replace it. Showing the{" "}
+            {catalog.source === "cache" ? "last synced" : "built-in"} list.
+          </span>
+        ) : catalog.source === "snapshot"
           ? isBrain
             ? "Built-in list (the subscription engine doesn't expose a live model list)."
             : providerHasKey

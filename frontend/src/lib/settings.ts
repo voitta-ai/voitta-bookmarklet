@@ -190,6 +190,7 @@ export async function saveSettings(
   backendOrigin: string,
   patch: SettingsPatch,
 ): Promise<PublicSettings> {
+  const previous = cache;
   // Optimistic local update so the UI reflects the change before the
   // round-trip lands. api_keys → has_api_keys (we never cache the
   // plaintext).
@@ -228,9 +229,31 @@ export async function saveSettings(
     body: JSON.stringify(patch),
     credentials: "include",
   });
-  if (res.ok) {
-    cache = normalise((await res.json()) as Partial<PublicSettings>);
+  if (!res.ok) {
+    // Undo the optimistic update, so a refused key does not show as saved.
+    cache = previous;
     notify();
+    let detail = `HTTP ${res.status}`;
+    try {
+      const body = (await res.json()) as { detail?: unknown };
+      if (typeof body.detail === "string") detail = body.detail;
+    } catch {
+      // not JSON; keep the status line
+    }
+    throw new Error(detail);
   }
+  cache = normalise((await res.json()) as Partial<PublicSettings>);
+  notify();
   return cache;
+}
+
+/**
+ * Why ``value`` cannot be an API key, or null. Mirrors
+ * ``app.settings.api_key_problem``: only rejects what no key can contain.
+ * Callers trim surrounding whitespace first.
+ */
+export function apiKeyProblem(value: string): string | null {
+  if (/\s/.test(value)) return "it contains spaces or line breaks";
+  if (/[^\x21-\x7e]/.test(value)) return "it contains characters that are not plain ASCII";
+  return null;
 }

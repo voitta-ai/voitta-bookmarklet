@@ -9,14 +9,18 @@ import type { ProviderId } from "./settings";
 
 export type ModelSource = "live" | "cache" | "snapshot";
 
+/** Why a live fetch failed, when it did (the list is then cache or snapshot). */
+export type ModelFetchError = "key_invalid" | "key_rejected" | "unreachable";
+
 export interface ModelCatalog {
   models: string[];
   default: string;
   source: ModelSource;
   fetched_at: number | null;
+  error: ModelFetchError | null;
 }
 
-const EMPTY: ModelCatalog = { models: [], default: "", source: "snapshot", fetched_at: null };
+const EMPTY: ModelCatalog = { models: [], default: "", source: "snapshot", fetched_at: null, error: null };
 
 // provider → last-resolved catalog. Populated by fetchModels; read by the UI
 // for an instant first paint before the network call lands.
@@ -51,6 +55,7 @@ export async function fetchModels(
         default: typeof body.default === "string" ? body.default : "",
         source: (body.source as ModelSource) ?? "snapshot",
         fetched_at: typeof body.fetched_at === "number" ? body.fetched_at : null,
+        error: (body.error as ModelFetchError | null | undefined) ?? null,
       };
       cache.set(provider, catalog);
       return catalog;

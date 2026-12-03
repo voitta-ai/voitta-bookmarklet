@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from app import settings as user_settings
@@ -46,6 +46,18 @@ async def get_settings() -> dict:
 
 @router.put("")
 async def put_settings(patch: SettingsPatch) -> dict:
+    if patch.api_keys:
+        trimmed = {}
+        for provider, value in patch.api_keys.items():
+            value = value.strip()
+            problem = value and user_settings.api_key_problem(value)
+            if problem:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"That is not a valid {provider} API key: {problem}. Nothing was saved.",
+                )
+            trimmed[provider] = value
+        patch.api_keys = trimmed
     typed = {
         k: v for k, v in patch.model_dump().items()
         if v is not None and k != "dotted"
