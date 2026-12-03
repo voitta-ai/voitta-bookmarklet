@@ -601,7 +601,7 @@ export default function WorkspacePanel({ backendOrigin, embedded, onClose, onOpe
       );
     };
     return (
-      <div className="ws-row ws-sort-head">
+      <li className="ws-row ws-sort-head">
         <span className="ws-expand-spacer" />
         <span className="ws-icon-spacer" />
         {col("name", "Name", "ws-sort-name")}
@@ -610,7 +610,7 @@ export default function WorkspacePanel({ backendOrigin, embedded, onClose, onOpe
         <span className="ws-act-spacer" />
         {folders.length > 0 && <span className="ws-act-spacer" />}
         <span className="ws-act-spacer" />
-      </div>
+      </li>
     );
   }
 
@@ -711,7 +711,7 @@ export default function WorkspacePanel({ backendOrigin, embedded, onClose, onOpe
               <ul className="ws-list">{folderScripts.map(renderScriptRow)}</ul>
             )}
             {folderData.length > 0 && (
-              <>{renderSortHead()}<ul className="ws-list">{folderData.map(renderDataRow)}</ul></>
+              <ul className="ws-list">{renderSortHead()}{folderData.map(renderDataRow)}</ul>
             )}
             {total === 0 && <div className="ws-folder-empty">Empty folder</div>}
           </div>
@@ -806,8 +806,7 @@ export default function WorkspacePanel({ backendOrigin, embedded, onClose, onOpe
         {!loading && unfolderedData.length > 0 && (
           <section className="ws-section">
             <div className="ws-section-label">Data</div>
-            {renderSortHead()}
-            <ul className="ws-list">{unfolderedData.map(renderDataRow)}</ul>
+            <ul className="ws-list">{renderSortHead()}{unfolderedData.map(renderDataRow)}</ul>
           </section>
         )}
       </>
