@@ -53,6 +53,29 @@ logger = logging.getLogger(__name__)
 
 MAX_TOOL_RESULT_BYTES = 32_000
 
+#: A tool that fails this many times in a row with the same error is not
+#: run again in the turn. Without it a broken tool (a page whose CSP blocks
+#: screenshots, say) costs one model call per retry until
+#: ``max_tool_iterations``.
+REPEAT_ERROR_LIMIT = 3
+
+
+def _failed(res: ToolResult) -> bool:
+    """A raised error, or the ``{"ok": false, ...}`` envelope that scripts,
+    browser primitives and MCP tools return from a normal call."""
+    if not res.ok:
+        return True
+    return isinstance(res.result, dict) and res.result.get("ok") is False
+
+
+def _error_signature(res: ToolResult) -> str:
+    if not res.ok:
+        err = res.error or {}
+        return f"{err.get('kind')}: {err.get('message')}"
+    env = res.result
+    parts = (env.get("status"), env.get("error"), env.get("message"))
+    return ": ".join(str(p) for p in parts if p)
+
 
 def _tool_result_text(result: Any) -> str:
     text = (
@@ -269,6 +292,10 @@ async def run_turn(*, messages: list[LlmMessage], run: RunContext) -> None:
     ]
     max_iters = run.max_tool_iterations
     max_tokens = run.max_tokens
+    # tool name -> (signature of its last error, consecutive repeats)
+    failing: dict[str, tuple[str, int]] = {}
+    # tool name -> the error it kept failing with
+    blocked: dict[str, str] = {}
 
     for iteration in range(max_iters):
         # Per-iteration accumulated blocks, indexed by provider block_index.
@@ -374,18 +401,60 @@ async def run_turn(*, messages: list[LlmMessage], run: RunContext) -> None:
             for idx in sorted(blocks_by_index)
             if blocks_by_index[idx]["type"] == "tool_use"
         ]
-        if run.dispatch is not None:
-            dispatch = run.dispatch
-            calls = [
-                dispatch(tu["name"], dict(tu.get("input") or {}), ctx, tu["id"])
-                for _, tu in tool_uses
-            ]
-        else:
-            calls = [
-                registry.dispatch(tu["name"], dict(tu.get("input") or {}), ctx)
-                for _, tu in tool_uses
-            ]
-        results = await asyncio.gather(*calls)
+        async def _refused(name: str) -> ToolResult:
+            return ToolResult(ok=False, error={
+                "kind": "tool_disabled",
+                "message": (
+                    f"{name} is disabled for the rest of this turn: it failed "
+                    f"{REPEAT_ERROR_LIMIT} times in a row with: {blocked[name]}"
+                ),
+            })
+
+        def _call(tu: dict[str, Any]) -> Awaitable[ToolResult]:
+            if tu["name"] in blocked:
+                return _refused(tu["name"])
+            if run.dispatch is not None:
+                return run.dispatch(tu["name"], dict(tu.get("input") or {}), ctx, tu["id"])
+            return registry.dispatch(tu["name"], dict(tu.get("input") or {}), ctx)
+
+        # If every call this round was to a disabled tool, the turn ends
+        # after this round: the model is only repeating itself.
+        all_refused = all(tu["name"] in blocked for _, tu in tool_uses)
+        retried_blocked = sorted({tu["name"] for _, tu in tool_uses if tu["name"] in blocked})
+        results = list(await asyncio.gather(*(_call(tu) for _, tu in tool_uses)))
+
+        # One streak step per tool per round, so parallel calls to the same
+        # tool cannot use up the limit before the model has seen an error.
+        by_tool: dict[str, list[int]] = {}
+        for i, (_, tu) in enumerate(tool_uses):
+            if tu["name"] not in blocked:
+                by_tool.setdefault(tu["name"], []).append(i)
+        for name, idxs in by_tool.items():
+            if not all(_failed(results[i]) for i in idxs):
+                failing.pop(name, None)
+                continue
+            sigs = {_error_signature(results[i]) for i in idxs}
+            sig = _error_signature(results[idxs[-1]])
+            prev_sig, count = failing.get(name, ("", 0))
+            count = count + 1 if len(sigs) == 1 and sig == prev_sig else 1
+            failing[name] = (sig, count)
+            if count >= REPEAT_ERROR_LIMIT:
+                blocked[name] = sig
+                i = idxs[-1]
+                note = (
+                    f"{name} has now failed this way {REPEAT_ERROR_LIMIT} times "
+                    "in a row and is disabled for the rest of this turn. Do "
+                    "not call it again; tell the user what failed."
+                )
+                if results[i].ok:
+                    results[i] = ToolResult(
+                        ok=True, result={**results[i].result, "_disabled": note},
+                        latency_ms=results[i].latency_ms,
+                    )
+                else:
+                    err = dict(results[i].error or {})
+                    err["message"] = f"{err.get('message') or 'tool failed'} -- {note}"
+                    results[i] = ToolResult(ok=False, error=err, latency_ms=results[i].latency_ms)
 
         tool_result_blocks: list[dict[str, Any]] = []
         for (block_idx, tu), res in zip(tool_uses, results):
@@ -693,6 +762,14 @@ async def run_turn(*, messages: list[LlmMessage], run: RunContext) -> None:
 
         messages.append(LlmMessage(role="assistant", content=assistant_content))
         messages.append(LlmMessage(role="user", content=tool_result_blocks))
+
+        if all_refused:
+            reasons = "; ".join(f"**{n}**: {blocked[n]}" for n in retried_blocked)
+            await sink.notice(
+                f"Stopped this turn: the model kept calling a tool that "
+                f"fails the same way every time ({reasons})."
+            )
+            return
 
     # If we hit the iteration cap, surface it instead of silently dropping.
     await sink.notice(f"⚠️ tool-use loop exceeded {max_iters} iterations")
