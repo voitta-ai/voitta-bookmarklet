@@ -3,6 +3,8 @@
 // to drive React state (show_report, close_report) live inside
 // CallFnRouter.tsx where Recoil setters are in scope.
 
+import { toCanvas } from "html-to-image";
+
 export type Primitive = (args: Record<string, unknown>) => Promise<unknown> | unknown;
 
 interface VoittaApi {
@@ -525,6 +527,127 @@ function readPage(args: Record<string, unknown>): unknown {
   return retval;
 }
 
+// screenshot_page - rasterise the host page so the model can look at it.
+//
+// html-to-image clones the DOM into an SVG <foreignObject> and paints that on
+// a canvas. It is a re-render with the page's own styles and fonts, not a copy
+// of the pixels on the screen: cross-origin iframes, <video> and WebGL
+// canvases can come out blank. The library is bundled, so nothing is fetched
+// from a CDN at capture time.
+const SCREENSHOT_PAGE_MAX_W = 1280;
+const SCREENSHOT_PAGE_MAX_H = 2400;
+const SCREENSHOT_PAGE_TIMEOUT_MS = 20_000;
+// Same id as HOST_ID in widget.tsx: the widget must not appear in the capture.
+const WIDGET_HOST_ID = "voitta-bookmarklet-host";
+
+function pageBackground(): string {
+  for (const el of [document.body, document.documentElement]) {
+    if (!el) continue;
+    const bg = getComputedStyle(el).backgroundColor;
+    if (bg && bg !== "transparent" && bg !== "rgba(0, 0, 0, 0)") return bg;
+  }
+  return "#ffffff";
+}
+
+// html-to-image resolves each image it loads inside a requestAnimationFrame
+// callback (createImage in its util.js). Chrome sends no frames to a tab whose
+// window is covered or minimised, so the capture hangs until the user brings
+// the browser forward. While a capture runs, a frame request also fires from a
+// timer, whichever comes first; the page's own requests get the same treatment
+// for those few milliseconds.
+async function withFrameFallback<T>(work: () => Promise<T>): Promise<T> {
+  const original = window.requestAnimationFrame;
+  window.requestAnimationFrame = (cb: FrameRequestCallback): number => {
+    let done = false;
+    const once = (ts: number) => {
+      if (done) return;
+      done = true;
+      cb(ts);
+    };
+    setTimeout(() => once(performance.now()), 50);
+    return original.call(window, once);
+  };
+  try {
+    return await work();
+  } finally {
+    window.requestAnimationFrame = original;
+  }
+}
+
+async function screenshotPage(args: Record<string, unknown>): Promise<unknown> {
+  const selector = typeof args?.selector === "string" ? args.selector.trim() : "";
+  let node: HTMLElement;
+  let width: number;
+  let height: number;
+  let style: Partial<CSSStyleDeclaration> | undefined;
+  if (selector) {
+    // An invalid selector throws, and CallFnRouter returns the message.
+    const found = document.querySelector(selector);
+    if (!found) return { ok: false, error: `no element matches selector ${selector}` };
+    node = found as HTMLElement;
+    const rect = node.getBoundingClientRect();
+    width = Math.ceil(rect.width);
+    height = Math.ceil(rect.height);
+  } else {
+    // The visible viewport: paint <body> shifted by the scroll offset into a
+    // viewport-sized frame.
+    node = document.body;
+    width = window.innerWidth;
+    height = window.innerHeight;
+    style = {
+      transform: `translate(${-window.scrollX}px, ${-window.scrollY}px)`,
+      transformOrigin: "top left",
+    };
+  }
+  if (width < 1 || height < 1) {
+    return { ok: false, error: "the target has no visible area to capture" };
+  }
+  const truncated = height > SCREENSHOT_PAGE_MAX_H;
+  const capHeight = Math.min(height, SCREENSHOT_PAGE_MAX_H);
+  const pixelRatio = Math.min(1, SCREENSHOT_PAGE_MAX_W / width);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const canvas = await Promise.race([
+      withFrameFallback(() => toCanvas(node, {
+        width,
+        height: capHeight,
+        pixelRatio,
+        style,
+        backgroundColor: pageBackground(),
+        filter: (n) => !(n instanceof HTMLElement && n.id === WIDGET_HOST_ID),
+      })),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error(`capture timed out after ${SCREENSHOT_PAGE_TIMEOUT_MS}ms`)),
+          SCREENSHOT_PAGE_TIMEOUT_MS,
+        );
+      }),
+    ]);
+    // A browser without WebP encoding answers with PNG; the prefix says which.
+    const dataUrl = canvas.toDataURL("image/webp", 0.85);
+    const match = /^data:(image\/[a-z+]+);base64,(.+)$/.exec(dataUrl);
+    if (!match) return { ok: false, error: "the browser returned no image data" };
+    const retval = {
+      ok: true,
+      url: location.href,
+      title: document.title,
+      selector: selector || null,
+      width: canvas.width,
+      height: canvas.height,
+      truncated,
+      media_type: match[1],
+      data: match[2],
+    };
+    return retval;
+  } catch (err) {
+    // A tainted canvas or an image the page's CSP refuses lands here.
+    const message = err instanceof Error ? err.message : "the browser could not render the page to an image";
+    return { ok: false, error: `screenshot_page failed: ${message}` };
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+
 // Set by the Voitta Chrome extension's page shim (extension/src/page-shim.js).
 // ``exec`` runs a script through chrome.userScripts in a world the page's CSP
 // doesn't govern, and resolves to the same envelope evalJs returns.
@@ -633,6 +756,7 @@ export const primitives: Record<string, Primitive> = {
   screenshot_report: (args) => screenshotReport(args),
   get_page_dump: () => getPageDump(),
   read_page: (args) => readPage(args),
+  screenshot_page: (args) => screenshotPage(args),
   eval_js: (args) => evalJs(args),
   // Devtools capture — install interceptors then poll for data via MCP.
   install_devtools_capture: () => installDevtoolsCapture(),

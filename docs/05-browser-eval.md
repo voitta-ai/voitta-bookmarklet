@@ -70,6 +70,25 @@ Console output (`console.log/warn/error`) is always captured into `logs[]`.
 
 `read_page` is read-only. It does not read inside iframes or shadow roots.
 
+## When the text is not in the DOM: `screenshot_page`
+
+`screenshot_page(selector?)` captures the page as an image and gives it to the model to look at. Use it when the DOM text does not say what the page shows: text drawn with a custom font over scrambled characters, charts, layout.
+
+- `selector` — CSS selector; the first match is captured. Omitted: the visible viewport. To capture something below the fold, pass a selector or scroll first.
+
+```json
+{"ok": true, "url": "...", "title": "...", "selector": null, "width": 1280, "height": 720, "truncated": false, "media_type": "image/webp"}
+```
+
+The image arrives next to that result as an image block. It is at most 1280 px wide; an element taller than 2400 px is cut off and `truncated` is true.
+
+Limits:
+
+- The image is a re-render of the DOM with the page's own styles and fonts (html-to-image, bundled in the widget), not a copy of the screen. Cross-origin iframes, video and WebGL canvases can come out blank.
+- A page whose Content-Security-Policy refuses `data:` images makes the capture fail with an error.
+- Only Claude models receive the image. Other providers get a note saying an image was captured.
+- The Voitta widget is left out of the capture. To capture a report, use `screenshot_report`.
+
 ## Use cases
 
 - Scraping structured data from any page without a dedicated plugin.
