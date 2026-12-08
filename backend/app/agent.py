@@ -59,6 +59,15 @@ MAX_TOOL_RESULT_BYTES = 32_000
 #: ``max_tool_iterations``.
 REPEAT_ERROR_LIMIT = 3
 
+#: Longest wait for the next stream event while a text or tool-call block
+#: is open. Inside a block the model is emitting tokens, so a long silence
+#: there means the provider's stream stalled (seen through a router: the
+#: reply stopped in the middle of a tool call's arguments and the SDK's
+#: read timeout is 10 minutes). Minutes, not seconds: a provider that
+#: buffers tool arguments sends a whole large value in one delta. Gaps
+#: outside a block (time to first token, hidden thinking) are not timed.
+STREAM_STALL_S = 180
+
 
 def _failed(res: ToolResult) -> bool:
     """A raised error, or the ``{"ok": false, ...}`` envelope that scripts,
@@ -272,7 +281,39 @@ async def run_turn(*, messages: list[LlmMessage], run: RunContext) -> None:
     Mutates ``messages`` in place — appends one assistant message per
     iteration, plus a synthetic tool_result user message between
     iterations. Emits its output through ``run.sink``.
+
+    However the turn ends (stop, error, a dropped widget), no tool step is
+    left open: the widget shows an open step as still running.
     """
+    open_steps: dict[int, Any] = {}
+    try:
+        await _run_turn(messages, run, open_steps)
+    except BaseException as exc:
+        reason = (
+            "Stopped." if isinstance(exc, asyncio.CancelledError)
+            else f"Not finished: the turn ended with an error ({type(exc).__name__})."
+        )
+        await _close_steps(run.sink, open_steps, reason)
+        raise
+    finally:
+        try:
+            await run.sink.status(None)
+        except Exception:
+            logger.exception("could not clear the status line")
+
+
+async def _close_steps(sink: TurnSink, open_steps: dict[int, Any], reason: str) -> None:
+    for step in list(open_steps.values()):
+        try:
+            await sink.tool_end(step, reason, True, [])
+        except Exception:
+            logger.exception("could not close a tool step")
+    open_steps.clear()
+
+
+async def _run_turn(
+    messages: list[LlmMessage], run: RunContext, open_steps: dict[int, Any],
+) -> None:
     provider_id = run.provider_id
     ctx = run.tool_ctx
     sink = run.sink
@@ -304,8 +345,16 @@ async def run_turn(*, messages: list[LlmMessage], run: RunContext) -> None:
         args_buf: dict[int, list[str]] = {}
         steps_by_index: dict[int, Any] = {}
         iter_stop_reason = "end_turn"
+        # Blocks started and not yet stopped; while any is open, a silence
+        # longer than STREAM_STALL_S ends the stream.
+        open_blocks: set[int] = set()
+        stalled = False
 
         await sink.model_request(use_model, len(messages))
+        # Until the first event, say what the turn is waiting on: a slow
+        # model otherwise looks like a turn that never started.
+        await sink.status("Waiting for the model…")
+        waiting = True
         async with provider.stream(
             NormalisedRequest(
                 model=use_model,
@@ -315,8 +364,25 @@ async def run_turn(*, messages: list[LlmMessage], run: RunContext) -> None:
                 tools=tools,
             )
         ) as events:
-            async for ev in events:
+            it = events.__aiter__()
+            while True:
+                try:
+                    async with asyncio.timeout(
+                        STREAM_STALL_S if open_blocks else None,
+                    ) as deadline:
+                        ev = await it.__anext__()
+                except StopAsyncIteration:
+                    break
+                except TimeoutError:
+                    if not deadline.expired():
+                        raise
+                    stalled = True
+                    break
+                if waiting:
+                    waiting = False
+                    await sink.status(None)
                 if isinstance(ev, BlockStart):
+                    open_blocks.add(ev.block_index)
                     if ev.kind == "text":
                         blocks_by_index[ev.block_index] = {"type": "text", "text": ""}
                         text_buf[ev.block_index] = []
@@ -328,9 +394,9 @@ async def run_turn(*, messages: list[LlmMessage], run: RunContext) -> None:
                             "input": {},
                         }
                         args_buf[ev.block_index] = []
-                        steps_by_index[ev.block_index] = await sink.tool_start(
-                            ev.tool_name or "tool",
-                        )
+                        step = await sink.tool_start(ev.tool_name or "tool")
+                        steps_by_index[ev.block_index] = step
+                        open_steps[id(step)] = step
                 elif isinstance(ev, BlockDelta):
                     if ev.kind == "text":
                         text_buf.setdefault(ev.block_index, []).append(ev.text)
@@ -341,6 +407,7 @@ async def run_turn(*, messages: list[LlmMessage], run: RunContext) -> None:
                         if step is not None:
                             await sink.tool_input_delta(step, ev.text)
                 elif isinstance(ev, BlockStop):
+                    open_blocks.discard(ev.block_index)
                     block = blocks_by_index.get(ev.block_index)
                     if block is None:
                         continue
@@ -370,6 +437,36 @@ async def run_turn(*, messages: list[LlmMessage], run: RunContext) -> None:
 
         await sink.text_end()
 
+        if stalled:
+            # Keep the text that arrived, even if cut off; run no tool call
+            # from a reply that never finished. The note stays in history so
+            # the model knows, on the next message, what happened.
+            cut = [
+                blocks_by_index[i]["name"] or "tool"
+                for i in sorted(open_blocks)
+                if blocks_by_index.get(i, {}).get("type") == "tool_use"
+            ]
+            what = f"a call to {', '.join(cut)}" if cut else "its reply"
+            kept: list[dict[str, Any]] = [
+                {"type": "text", "text": "".join(text_buf.get(i, []))}
+                for i in sorted(blocks_by_index)
+                if blocks_by_index[i]["type"] == "text" and text_buf.get(i)
+            ]
+            kept.append({"type": "text", "text": (
+                f"[This reply was cut off: the model provider sent nothing for "
+                f"{STREAM_STALL_S} s while I was writing {what}. No tool call "
+                "from this reply was run.]"
+            )})
+            messages.append(LlmMessage(role="assistant", content=kept))
+            logger.warning("run_turn: stream stalled for %ss in %s", STREAM_STALL_S, what)
+            await _close_steps(sink, open_steps, "Not run: the model's reply was cut off.")
+            await sink.notice(
+                f"⚠️ The model provider stopped sending for {STREAM_STALL_S} s in the "
+                f"middle of {what}, so this turn was ended and nothing from that "
+                "reply was run. Send a message to continue."
+            )
+            return
+
         # Assemble the assistant turn in block_index order.
         assistant_content = [
             blocks_by_index[i]
@@ -382,6 +479,7 @@ async def run_turn(*, messages: list[LlmMessage], run: RunContext) -> None:
             persistable = [b for b in assistant_content if b.get("type") != "tool_use"]
             if persistable:
                 messages.append(LlmMessage(role="assistant", content=persistable))
+            await _close_steps(sink, open_steps, "Not run: the reply ended before this call was complete.")
             if iter_stop_reason == "max_tokens":
                 # Surface the truncation so the user sees *why* the
                 # response stopped — otherwise the partial bubble looks
@@ -714,6 +812,7 @@ async def run_turn(*, messages: list[LlmMessage], run: RunContext) -> None:
                 await sink.tool_end(
                     step, _tool_result_text(content_payload), not res.ok, attachments,
                 )
+                open_steps.pop(id(step), None)
 
             # The routers (Requesty, OpenRouter) pass tool_result images
             # only to Claude models; others get the textual note below.
