@@ -9,6 +9,7 @@ from app.tools.server import now as _now  # noqa: F401
 from app.tools.browser import get_page_title as _get_page_title  # noqa: F401
 from app.tools.browser import browser_eval as _browser_eval  # noqa: F401
 from app.tools.browser import read_page as _read_page  # noqa: F401
+from app.tools.browser import screenshot_page as _screenshot_page  # noqa: F401
 from app.tools.server import scripts as _scripts  # noqa: F401
 from app.tools.server import project_tools as _project_tools  # noqa: F401
 from app.tools.server import rag as _rag  # noqa: F401

@@ -297,6 +297,10 @@ scraping project. Getting the data is a means, not the task.
   or HTML through the DOM, without running JavaScript. Returns
   `{ok, url, title, format, selector, matches, truncated, items}`. It
   works where the page forbids eval and `browser_eval` cannot run.
+- **`screenshot_page(selector?)`** — capture the visible part of the
+  host page, or one element, as an image you can look at. Use it when
+  the DOM text does not say what the page shows (custom-font text,
+  charts, layout). `screenshot_report` captures the report pane only.
 - **`rag_query` / `rag_get_chunk_range`** — search the docs and code
   corpora.
 - **`get_active_theme`** — read the host plugin's palette (`ctx`
