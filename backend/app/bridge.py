@@ -163,8 +163,31 @@ _RELAY_JS = r"""(function () {
     } else if (d.t === "ws-close") {
       var s2 = sockets[d.id];
       if (s2) { try { s2.close(d.code, d.reason); } catch (_) {} }
+    } else if (d.t === "pong") {
+      unansweredSince = 0;
     }
   });
+
+  // This popup outlives the page. When the page reloads or navigates away,
+  // close the sockets it opened: otherwise the server only notices once its
+  // own heartbeat times out (about 45 s), and a running turn keeps calling a
+  // page that is gone. The browser gives no usable signal here (a message
+  // sent from the page's "pagehide" is dropped, and Chrome has no MessagePort
+  // close event), so ask the page every 2 s while it has sockets open. The
+  // clock starts at a ping, not at the last answer, so a throttled timer in a
+  // hidden popup does not read a slow tick as a missing page.
+  var unansweredSince = 0;   // when the oldest unanswered ping went out
+  setInterval(function () {
+    var ids = Object.keys(sockets);
+    if (!ids.length) { unansweredSince = 0; return; }
+    if (unansweredSince && Date.now() - unansweredSince > 10000) {
+      ids.forEach(function (id) { try { sockets[id].close(); } catch (_) {} });
+      unansweredSince = 0;
+      return;
+    }
+    if (!unansweredSince) unansweredSince = Date.now();
+    toOpener({ v: V, t: "ping" });
+  }, 2000);
 
   // Every relayed request is tagged with the opener's browser-verified
   // origin (X-Voitta-Via / ?voitta_via=) so the backend applies that site's
@@ -362,6 +385,8 @@ _BOOT_JS = r"""(function () {
     } else if (d.t === "ws-event") {
       var s = wsById[d.id];
       if (s) s.__emit(d);
+    } else if (d.t === "ping") {
+      toPopup({ v: V, t: "pong" });   // this page is still here (see relay.js)
     }
   });
 

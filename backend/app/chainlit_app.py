@@ -440,6 +440,44 @@ async def on_window_message(message: str) -> None:
         pass
 
 
+#: How long a turn outlives its widget's socket. A reconnect inside this
+#: window (a network blip) keeps the turn; a reload or a closed tab, which
+#: comes back as a new session if at all, ends it.
+DISCONNECT_GRACE_S = 5
+
+
+@cl.on_chat_end
+async def on_chat_end() -> None:
+    """End the running turn when the widget that started it goes away.
+
+    Without this the turn runs on, and each browser tool call waits out
+    Chainlit's 300 s call_fn timeout against a socket nobody answers."""
+    from chainlit.context import context
+
+    session = context.session
+    task = getattr(session, "current_task", None)
+    if task is None or task.done():
+        return
+    # Not awaited: Chainlit's disconnect handler waits on this hook.
+    watcher = asyncio.create_task(_end_orphaned_turn(session, task, session.socket_id))
+    _WATCHERS.add(watcher)
+    watcher.add_done_callback(_WATCHERS.discard)
+
+
+# Strong references, so a pending watcher is not garbage-collected.
+_WATCHERS: set[asyncio.Task] = set()
+
+
+async def _end_orphaned_turn(session: Any, task: asyncio.Task, socket_id: str) -> None:
+    if not session.to_clear:
+        await asyncio.sleep(DISCONNECT_GRACE_S)
+        if session.socket_id != socket_id:
+            return  # the same session reconnected
+    if not task.done():
+        logger.info("turn ended: the widget disconnected (session=%s)", session.id)
+        task.cancel()
+
+
 _EMPTY_MESSAGE_NOTICE = (
     "⚠️ Nothing to send: the message was empty. If you attached a file, its upload didn't "
     "finish; attach it again."
