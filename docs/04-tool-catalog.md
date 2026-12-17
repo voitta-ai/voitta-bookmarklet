@@ -47,6 +47,33 @@ All tools are `ToolSpec` instances registered with `app.tools.registry`. They ar
 |---|---|
 | `get_current_time` | Return the current server time (ISO 8601) |
 
+## Claude Code sessions (desktop only, when allowed)
+
+Send a message from the panel to a Claude Code session already running on the
+same Mac, for example to hand a write-up to the session that drafts blog posts.
+Both tools stay hidden until `settings.json`
+(`~/.config/voitta-bookmarklet/settings.json`) lists the sessions that may be
+messaged, by the name Claude Code shows for them:
+
+```json
+{ "claudeSessions": { "allowed": ["blog"] } }
+```
+
+| Tool | Description |
+|---|---|
+| `list_claude_sessions` | List the allowed sessions that are running, with status and working directory |
+| `message_claude_session` | Send one message to an allowed session. The panel shows the full text and sends only after you choose **Send**. One-way: the session does not reply in the panel |
+
+Limits:
+
+- Desktop backend only (`./start.sh`, the tray app). The Docker image cannot
+  see the sessions, and server mode refuses.
+- Two running sessions with the same name are refused.
+- Claude Code's session registry and message format are not a published API.
+  A Claude Code upgrade can change them.
+- The allow-list stops mistakes, not a determined model: scripts the assistant
+  runs are ordinary Python under your user account.
+
 ## RAG (when configured)
 
 | Tool | Description |
