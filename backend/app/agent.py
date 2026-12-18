@@ -727,22 +727,8 @@ async def _run_turn(
                             # Image.thumbnail() preserves aspect ratio
                             # within the bounding box.
                             try:
-                                from io import BytesIO
-                                from PIL import Image as _PILImage
-                                img = _PILImage.open(BytesIO(full_bytes))
-                                if img.mode not in ("RGB", "RGBA"):
-                                    img = img.convert("RGBA")
-                                img.thumbnail((1280, 2400), _PILImage.LANCZOS)
-                                buf = BytesIO()
-                                # Flatten alpha to white before webp
-                                # so transparent PNG backgrounds don't
-                                # render as black.
-                                if img.mode == "RGBA":
-                                    bg = _PILImage.new("RGB", img.size, (255, 255, 255))
-                                    bg.paste(img, mask=img.split()[-1])
-                                    img = bg
-                                img.save(buf, format="WEBP", quality=75, method=4)
-                                webp_bytes = buf.getvalue()
+                                from app.tools.content import downsize_for_context
+                                webp_bytes, dims = downsize_for_context(full_bytes)
                                 webp_b64 = base64.b64encode(webp_bytes).decode("ascii")
                                 image_blocks.append({
                                     "type": "image",
@@ -761,7 +747,7 @@ async def _run_turn(
                                         if k != "stash_id"}
                                 meta["full_bytes"] = len(full_bytes)
                                 meta["context_webp_bytes"] = len(webp_bytes)
-                                meta["context_dims"] = list(img.size)
+                                meta["context_dims"] = list(dims)
                                 summary.append(meta)
                             except Exception as exc:
                                 logger.exception(

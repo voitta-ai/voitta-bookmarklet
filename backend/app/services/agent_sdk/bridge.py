@@ -30,6 +30,7 @@ except ImportError:  # SDK not installed yet
     tool = None  # type: ignore
 
 from app.services.agent_sdk.config import MCP_SERVER_NAME
+from app.tools.content import tool_result_content
 from app.tools.registry import ToolCtx, ToolResult, registry
 
 logger = logging.getLogger(__name__)
@@ -43,46 +44,6 @@ try:
     _TOOL_TIMEOUT_S = float(os.environ.get("VOITTA_BRAIN_TOOL_TIMEOUT_S", "150"))
 except ValueError:
     _TOOL_TIMEOUT_S = 150.0
-
-# Sentinel keys the orchestrator strips before the model sees a tool result;
-# we strip them here too and (for inline image forms) re-emit as MCP image
-# content blocks. See app.services.llm.base for the convention.
-_IMAGE_SENTINELS = ("_image", "_images", "_images_chat_only", "_images_stash")
-
-
-def _result_to_mcp_content(payload: Any) -> list[dict[str, Any]]:
-    """Convert a registry tool result into MCP content blocks.
-
-    Inline image sentinels (``_image`` / ``_images``) become MCP ``image``
-    blocks so screenshot-style tools remain visual under this brain. The
-    stash-backed form (``_images_stash``) is summarised as text — full-size
-    inlining via the BE stash is a main-loop concern and not reproduced here.
-    """
-    if not isinstance(payload, dict):
-        return [{"type": "text", "text": str(payload)}]
-
-    images: list[dict[str, Any]] = []
-    rest = dict(payload)
-
-    single = rest.pop("_image", None)
-    if isinstance(single, dict) and isinstance(single.get("data"), str):
-        images.append(single)
-    for key in ("_images", "_images_chat_only"):
-        many = rest.pop(key, None)
-        if isinstance(many, list):
-            images.extend(i for i in many if isinstance(i, dict) and isinstance(i.get("data"), str))
-    stash = rest.pop("_images_stash", None)
-    if isinstance(stash, list) and stash:
-        rest["_images_note"] = f"{len(stash)} image(s) captured (not inlined under this brain)"
-
-    blocks: list[dict[str, Any]] = [
-        {"type": "text", "text": json.dumps(rest, ensure_ascii=False, default=str)}
-    ]
-    for img in images:
-        mime = img.get("media_type") or img.get("mimeType") or "image/png"
-        blocks.append({"type": "image", "data": img["data"], "mimeType": mime})
-    return blocks
-
 
 def _make_tool(spec, ctx: ToolCtx):
     """Wrap one registry ToolSpec as an SDK MCP tool bound to ``ctx``."""
@@ -124,7 +85,7 @@ def _make_tool(spec, ctx: ToolCtx):
 def _to_mcp(res: ToolResult) -> dict[str, Any]:
     """A registry ToolResult as an MCP tool result."""
     if res.ok:
-        return {"content": _result_to_mcp_content(res.result)}
+        return {"content": tool_result_content(res.result)}
     err = res.error or {"kind": "error", "message": "tool failed"}
     return {
         "content": [{"type": "text", "text": json.dumps(err, ensure_ascii=False, default=str)}],
