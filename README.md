@@ -183,6 +183,37 @@ your shell's. Logs go to `~/Library/Logs/voitta-bookmarklet/server.log`.
 agent points at this checkout, so uninstall it before you move or delete the
 checkout.
 
+#### Moving from Docker to source
+
+Run from source instead of Docker when the assistant needs the host itself.
+For example, the Claude Code session tools (`list_claude_sessions`,
+`message_claude_session`, see `docs/04-tool-catalog.md`) need to see the Claude
+Code sessions on your Mac, and the container cannot. The trade-off is isolation:
+in Docker, scripts the assistant runs reach only the container and its volume.
+From source they are ordinary Python under your user account.
+
+To carry your data over (settings, API keys, chats, projects, approved sites):
+
+```bash
+docker stop voitta-bookmarklet
+docker update --restart=no voitta-bookmarklet       # keep it from taking the ports at login
+D="$HOME/Library/Application Support/Voitta Bookmarklet/backend"
+mkdir -p "$D" ~/.config/voitta-bookmarklet
+docker run --rm -v voitta-bookmarklet-data:/data alpine tar cf - -C /data . | tar xf - -C "$D"
+mv "$D/config/settings.json" ~/.config/voitta-bookmarklet/ && rm -rf "$D/config" "$D/build-tmp"
+# Mark both folders as already migrated, or the first start moves them aside (see below).
+echo docker-volume > "$HOME/Library/Application Support/Voitta Bookmarklet/.brand-migrated"
+echo docker-volume > ~/.config/voitta-bookmarklet/.brand-migrated
+./build.sh && ./launchd.sh install
+```
+
+The volume stays as it was, as a backup. The markers matter because the first
+start runs `app.brand_migration`, which moves any folder without one to
+`*.legacy`. If an install under an older name (Voitta Compute) is on the Mac,
+it also moves that old data into place. Either way the data you just copied is
+no longer the data in use. If that happened, stop the server, swap the folders
+back by hand, add the markers, and start again.
+
 ### macOS menu-bar app
 
 `./tray.sh` runs the same backend from a menu-bar icon. The menu has About,
