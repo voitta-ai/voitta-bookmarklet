@@ -40,15 +40,16 @@ interface QState {
   otherOn: boolean;
   other: string;
   notes: string;
-  focus: number; // option index the preview pane follows (-1 = Other row)
+  // Option index the preview pane follows. The Other row never takes it: blanking the
+  // pane on hover shrinks the card, and in a chat scrolled to the bottom that moves the
+  // card under the pointer, which then hovers another row (#74 test: the card jumped).
+  focus: number;
 }
 
 interface Props {
   ask: IAsk;
   questions: Question[];
 }
-
-const OTHER = -1;
 
 function freshState(): QState {
   return { selected: [], otherOn: false, other: "", notes: "", focus: 0 };
@@ -105,9 +106,9 @@ export default function QuestionCard({ ask, questions }: Props) {
 
   function toggleOther() {
     if (q.multiSelect) {
-      patch(active, { otherOn: !st.otherOn, focus: OTHER });
+      patch(active, { otherOn: !st.otherOn });
     } else {
-      patch(active, { otherOn: !st.otherOn, selected: [], focus: OTHER });
+      patch(active, { otherOn: !st.otherOn, selected: [] });
     }
   }
 
@@ -146,7 +147,7 @@ export default function QuestionCard({ ask, questions }: Props) {
 
   const options = q.options ?? [];
   const hasPreviews = !q.multiSelect && options.some((o) => o.preview);
-  const focused = st.focus === OTHER ? undefined : options[st.focus] ?? options[0];
+  const focused = options[st.focus] ?? options[0];
   const showNotes = !q.multiSelect && st.selected.length > 0;
 
   return (
@@ -208,7 +209,6 @@ export default function QuestionCard({ ask, questions }: Props) {
 
           <label
             className={`qcard-option qcard-other${st.otherOn ? " is-selected" : ""}`}
-            onMouseEnter={() => hasPreviews && patch(active, { focus: OTHER })}
           >
             <input
               type={q.multiSelect ? "checkbox" : "radio"}
