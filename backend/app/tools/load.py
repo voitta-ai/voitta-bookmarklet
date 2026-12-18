@@ -15,4 +15,5 @@ from app.tools.server import project_tools as _project_tools  # noqa: F401
 from app.tools.server import rag as _rag  # noqa: F401
 from app.tools.server import pip_install as _pip_install  # noqa: F401
 from app.tools.server import ask_user as _ask_user  # noqa: F401
+from app.tools.server import claude_sessions as _claude_sessions  # noqa: F401
 from app.tools.domain import theme as _theme  # noqa: F401
