@@ -238,6 +238,12 @@ _DISALLOWED_ENGINE_TOOLS: tuple[str, ...] = (
     # it outright so it goes straight to mcp__voitta__ask_user_question
     # instead of burning a round-trip on a denial.
     "AskUserQuestion",
+    # The engine's own cross-session messaging. Its session registry lives under
+    # the brain's private CLAUDE_CONFIG_DIR, so ListAgents finds no peers and the
+    # model concludes the user's sessions are not running. SendMessage would also
+    # skip the allow-list and the confirmation card. Block both so the model
+    # uses mcp__voitta__list_claude_sessions / message_claude_session.
+    "ListAgents", "SendMessage",
 )
 
 
