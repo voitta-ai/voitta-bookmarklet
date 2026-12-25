@@ -1,10 +1,20 @@
 # Voitta Bookmarklet
 
-An AI assistant you open on any web page with a bookmarklet. It reads the
-page you are on, runs Python for analysis and reports, and keeps your
-conversations and projects on your own machine. Bring your own model: an
-Anthropic, OpenAI, Gemini, Requesty, OpenRouter or NVIDIA API key, or a Claude
-subscription.
+An AI assistant you open on any web page with a bookmarklet or a **Chrome
+extension**. It reads the page you are on, runs Python for analysis and
+reports, and keeps your conversations and projects on your own machine. Bring
+your own model: an Anthropic, OpenAI, Gemini, Requesty, OpenRouter or NVIDIA
+API key, or a Claude subscription.
+
+**Two ways to open it**, both connected to the same local backend:
+
+- **Bookmarklet:** drag it to your bookmarks bar. Nothing to install in the
+  browser. See [Install the bookmarklet](#install-the-bookmarklet).
+- **Chrome extension:** also works on pages whose Content-Security-Policy
+  blocks bookmarklets. Download `voitta-extension-X.Y.Z.zip` from the
+  [latest release](https://github.com/voitta-ai/voitta-bookmarklet/releases/latest)
+  and follow the
+  [setup steps](#chrome-extension-for-pages-that-block-both-bookmarklets).
 
 ## Contents
 
