@@ -4,7 +4,7 @@
 
 ```
 Browser tab
-  └─ bookmarklet injects widget.js (IIFE)
+  └─ Chrome extension or bookmarklet injects widget.js (IIFE)
        └─ React widget mounts in shadow DOM
             └─ user sends message
                  └─ Chainlit socket.io (/chainlit/ws/socket.io)
