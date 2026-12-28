@@ -76,8 +76,8 @@ has the same envelope as before, plus `world: "user_script"`.
 ## Recording a test
 
 For people who test a site by hand. It notes the steps, takes pictures, and
-lets the tester ask the AI whether the site did what the story says. Recording
-needs no backend; only questions to the AI do.
+lets the tester ask the AI whether the site did what the story says. It needs no
+backend: only the extension, and an Anthropic API key for the questions.
 
 1. Open the site, right-click the Voitta icon and choose **Record a test on
    this page** (or click the icon, then **Record a test**).
@@ -104,10 +104,11 @@ What is recorded (`src/recorder-bar.js`, `src/recorder-errors.js`):
   opens is not recorded.
 
 Recordings stay in this browser's IndexedDB until they are deleted. A question
-goes to `POST /api/recorder/ask` (`backend/app/routes/recorder.py`) with
-exactly what the page lists under "What will be sent", and from there to the
-model provider chosen in the assistant's Settings. The model gets no tools. It
-needs a provider with an API key: the Claude subscription does not work here yet.
+goes from the browser straight to the Claude API (`src/recorder-ai.js`), with
+exactly what the page lists under "What will be sent" and no tools. The key is
+saved on the options page, unencrypted in this browser's local storage, out of
+reach of web pages. Use a separate key with a spending limit. The assistant's
+own providers and the Claude subscription are not used here.
 
 `chrome.tabCapture` supplies the pictures (`src/recorder-offscreen.js`), because
 it carries on across page loads, where `activeTab` screenshots stop at the first

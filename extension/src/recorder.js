@@ -1,7 +1,8 @@
 // The test recorder's page: starts a recording, shows its steps, and asks the
 // AI about it. What goes to the AI is exactly what "What will be sent" shows.
 
-import { getBackend, originOf, bufToB64 } from "./config.js";
+import { originOf } from "./config.js";
+import { askClaude } from "./recorder-ai.js";
 import {
   deleteRecording, deleteStep, getRecording, listRecordings, listSteps, patchRecording, patchStep,
 } from "./recorder-db.js";
@@ -147,32 +148,12 @@ async function load() {
 }
 
 async function ask(question) {
-  const backend = await getBackend();
-  const images = [];
-  for (const s of steps.filter((x) => x.shot && picked.has(x.key))) {
-    images.push({ step: steps.indexOf(s) + 1, data: bufToB64(await s.shot.arrayBuffer()) });
-  }
-  const body = {
-    question, images, expected: $("rec-expected").value.trim(), steps: stepsText(),
-    history: rec.chat.slice(-HISTORY).map(({ question: q, answer }) => ({ question: q, answer })),
-  };
-  let r;
-  try {
-    r = await fetch(`${backend}/api/recorder/ask`, {
-      method: "POST", credentials: "include",
-      headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
-    });
-  } catch {
-    throw new Error(`Can't reach Voitta at ${backend}. Is it running, and is its address right in Settings?`);
-  }
-  const data = await r.json().catch(() => ({}));
-  if (r.status === 401) {
-    await chrome.tabs.create({ url: `${backend}/auth/signin` });
-    throw new Error("Sign in to Voitta in the tab that just opened, then send again.");
-  }
-  if (r.status === 404) throw new Error(`Voitta at ${backend} is older than this extension. Update it first.`);
-  if (!r.ok) throw new Error(typeof data.detail === "string" ? data.detail : `Voitta answered ${r.status}.`);
-  return data.answer;
+  const pictures = steps.filter((s) => s.shot && picked.has(s.key))
+    .map((s) => ({ step: steps.indexOf(s) + 1, blob: s.shot }));
+  const retval = await askClaude({
+    question, pictures, expected: $("rec-expected").value.trim(), steps: stepsText(), history: rec.chat.slice(-HISTORY),
+  });
+  return retval;
 }
 
 async function showRecording(id) {

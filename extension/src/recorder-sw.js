@@ -10,6 +10,9 @@ const PAGE = chrome.runtime.getURL("src/recorder.html");
 const SCRIPT_IDS = ["voitta-recorder-bar", "voitta-recorder-errors"];
 const KINDS = ["open", "click", "field", "error", "note", "passed", "failed"];
 
+// The API key is in local storage; scripts in web pages must not reach it.
+chrome.storage.local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" });
+
 // { id, tabId, origin, outside }. Session storage: it outlives this worker,
 // not the browser.
 async function getActive() {

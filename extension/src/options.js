@@ -1,4 +1,5 @@
 import { getBackend, setBackend } from "./config.js";
+import { getKey, setKey } from "./recorder-ai.js";
 
 const input = document.getElementById("backend");
 const status = (t) => { document.getElementById("status").textContent = t; };
@@ -19,4 +20,14 @@ document.getElementById("save").onclick = async () => {
   } catch (err) {
     status(err.message);
   }
+};
+
+getKey().then((k) => { document.getElementById("key").placeholder = k ? "A key is saved. Type a new one to replace it." : "sk-ant-..."; });
+
+document.getElementById("save-key").onclick = async () => {
+  const field = document.getElementById("key");
+  await setKey(field.value.trim());
+  field.placeholder = field.value.trim() ? "A key is saved. Type a new one to replace it." : "sk-ant-...";
+  status(field.value.trim() ? "Key saved." : "Key removed.");
+  field.value = "";
 };
