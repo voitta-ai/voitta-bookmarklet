@@ -2,13 +2,17 @@
 
 ## Widget bundle
 
-A single Vite IIFE build at `frontend/dist/widget.js`. The bookmarklet injects it as a `<script>` tag; the script self-mounts on first load and is a no-op on subsequent injections (idempotent guard on the shadow root).
+A single Vite IIFE build at `frontend/dist/widget.js`. The Chrome extension (recommended for now) carries its own copy and injects it with `chrome.scripting`; the bookmarklet injects it as a `<script>` tag. The script self-mounts on first load and is a no-op on subsequent injections (idempotent guard on the shadow root).
 
-The bundle is also served at `/` by FastAPI for convenience, but the primary delivery mechanism is the bookmarklet.
+The bundle is also served at `/` by FastAPI for convenience, but the widget is normally opened with the extension or the bookmarklet.
 
 ## Shadow DOM
 
 The widget mounts inside a `<div id="voitta-root">` that hosts an `attachShadow({mode: "open"})`. This isolates Voitta's CSS from the host page completely — no z-index wars, no font leakage, no style collisions. The Chainlit `<iframe>` for the chat UI loads inside the shadow root.
+
+## Chrome extension
+
+The extension (`extension/`) works on pages whose Content-Security-Policy blocks the bookmarklets, and needs no TLS: its service worker carries the widget's backend traffic to `http://127.0.0.1:12359`. Because it bundles `widget.js`, it must be updated along with the backend. See `extension/README.md`.
 
 ## Bookmarklet
 

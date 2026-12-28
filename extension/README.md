@@ -1,7 +1,8 @@
 # Voitta Chrome extension
 
-For pages where neither bookmarklet works. The normal bookmarklet loads
-`widget.js` with a `<script>` tag, which `script-src` blocks; the bridge
+The recommended way to open Voitta for now. It works on ordinary pages and on
+those where neither bookmarklet does. The normal bookmarklet loads
+`widget.js` with a `<script>` tag, which a strict `script-src` blocks; the bridge
 bookmarklet `eval`s it, which a CSP without `'unsafe-eval'` blocks
 (robot.voitta.ai is one such page). The extension injects the widget with
 `chrome.scripting`, which the page's CSP does not govern, and carries the

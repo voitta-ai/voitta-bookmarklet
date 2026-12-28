@@ -1,29 +1,30 @@
 # Voitta Bookmarklet
 
-An AI assistant you open on any web page with a bookmarklet or a **Chrome
-extension**. It reads the page you are on, runs Python for analysis and
+An AI assistant you open on any web page with a **Chrome extension** or a
+bookmarklet. It reads the page you are on, runs Python for analysis and
 reports, and keeps your conversations and projects on your own machine. Bring
 your own model: an Anthropic, OpenAI, Gemini, Requesty, OpenRouter or NVIDIA
 API key, or a Claude subscription.
 
 **Two ways to open it**, both connected to the same local backend:
 
-- **Bookmarklet:** drag it to your bookmarks bar. Nothing to install in the
-  browser. See [Install the bookmarklet](#install-the-bookmarklet).
-- **Chrome extension:** also works on pages whose Content-Security-Policy
-  blocks bookmarklets. Download `voitta-extension-X.Y.Z.zip` from the
+- **Chrome extension (recommended for now):** needs no certificates or pop-up
+  windows, and also works on pages whose Content-Security-Policy blocks
+  bookmarklets. Download `voitta-extension-X.Y.Z.zip` from the
   [latest release](https://github.com/voitta-ai/voitta-bookmarklet/releases/latest)
-  and follow the
-  [setup steps](#chrome-extension-for-pages-that-block-both-bookmarklets).
+  and follow [Install the Chrome extension](#install-the-chrome-extension).
+- **Bookmarklet:** still works. Use it in another browser, with a shared server,
+  or if you can't load an unpacked extension. See
+  [Alternative: the bookmarklet](#alternative-the-bookmarklet).
 
 ## Contents
 
 - [Quick start (Docker)](#quick-start-docker)
 - [First run](#first-run)
-  - [Install the bookmarklet](#install-the-bookmarklet)
+  - [Install the Chrome extension](#install-the-chrome-extension)
   - [Choose a model](#choose-a-model)
+  - [Alternative: the bookmarklet](#alternative-the-bookmarklet)
   - [Optional: HTTPS for the standard bookmarklet](#optional-https-for-the-standard-bookmarklet)
-  - [Chrome extension, for pages that block both bookmarklets](#chrome-extension-for-pages-that-block-both-bookmarklets)
 - [Other ways to run it](#other-ways-to-run-it)
   - [From source (macOS or Linux)](#from-source-macos-or-linux)
   - [macOS menu-bar app](#macos-menu-bar-app)
@@ -52,8 +53,7 @@ docker run -d --name voitta-bookmarklet --restart unless-stopped \
   ghcr.io/voitta-ai/voitta-bookmarklet:latest
 ```
 
-Then open <http://127.0.0.1:12358/bookmarklets> and continue with
-[First run](#first-run).
+Then continue with [First run](#first-run).
 
 - Keep the `127.0.0.1:` prefix on both ports. A single-user install has no
   login, so it must not be reachable from other machines.
@@ -65,22 +65,49 @@ Then open <http://127.0.0.1:12358/bookmarklets> and continue with
 
 ## First run
 
-### Install the bookmarklet
+### Install the Chrome extension
 
-Open <http://127.0.0.1:12358/bookmarklets>. It offers two bookmarklets. Drag
-the one you need to your bookmarks bar:
+The extension needs Chrome 135 or later. Get it at the version your backend
+runs, in one of two ways:
 
-- **Voitta (Salesforce)**, the bridge bookmarklet, works on any page without
-  certificates. It opens a small popup window that relays to the backend, so
-  allow pop-ups for the site the first time. **Use this one with Docker
-  unless you set up HTTPS.**
-- **Voitta**, the standard bookmarklet, loads the assistant straight into the
-  page. Browsers block a web page from loading scripts from `http://127.0.0.1`,
-  so this one needs [HTTPS](#optional-https-for-the-standard-bookmarklet).
+- Download `voitta-extension-X.Y.Z.zip` from that version's
+  [release](https://github.com/voitta-ai/voitta-bookmarklet/releases) and
+  unzip it. It holds one folder, `voitta-extension/`. Releases after 0.3.0
+  have it.
+- Or build it in a checkout of this repo (with Node.js 20+):
 
-Click the bookmarklet on any page. The assistant panel opens beside it. If
-neither bookmarklet opens it on some page, use the
-[Chrome extension](#chrome-extension-for-pages-that-block-both-bookmarklets).
+  ```bash
+  ./extension/build.sh        # builds the widget into extension/
+  ```
+
+1. Open `chrome://extensions`, turn on **Developer mode**, click **Load
+   unpacked** and select the folder: `voitta-extension/` from the zip, or
+   `extension/` in the checkout. The card should show the ID
+   `cgcipboiieipdcbonhefjcgcikliboic`, the one the backend trusts by default.
+2. On that card, click **Details** and turn on **Allow User Scripts**. The
+   assistant needs it to act (click, type) on pages whose
+   Content-Security-Policy forbids `eval`. Reading a page works without it.
+3. Open any page, click the **Voitta** icon in the toolbar, and click
+   **Allow** the first time on a site. The assistant panel opens beside the
+   page.
+
+The extension can also record a manual test of a site, with steps and pictures,
+and ask the AI about it: see
+[Recording a test](extension/README.md#recording-a-test).
+
+The extension talks to `http://127.0.0.1:12359`, the plain-HTTP port that the
+Docker quick start and `./start.sh` serve. To use another address, right-click
+the Voitta icon and choose **Options**. That page is the extension's own: the
+backend address is not in the assistant's Settings. The extension has not been
+tried with a shared server yet.
+
+If the panel opens but its status dot stays grey and messages get no reply,
+the backend is older than the extension: upgrade it. After you upgrade Voitta,
+bring the extension to the same version, because it carries its own copy of
+the widget: replace the `voitta-extension/` folder, in the same place, with
+the one from the new release's zip, or run `./extension/build.sh` again. Then
+click reload on the extension's card.
+[`extension/README.md`](extension/README.md) has the details and the limits.
 
 ### Choose a model
 
@@ -93,6 +120,25 @@ Claude Code is available; see `docs/03-providers.md`.
 
 Keys are stored in `settings.json` in your data directory (the data volume
 under Docker).
+
+### Alternative: the bookmarklet
+
+Open <http://127.0.0.1:12358/bookmarklets>. It offers two bookmarklets. Drag
+the one you need to your bookmarks bar:
+
+- **Voitta (Salesforce)**, the bridge bookmarklet, works without
+  certificates. It opens a small popup window that relays to the backend, so
+  allow pop-ups for the site the first time. **Use this one with Docker
+  unless you set up HTTPS.**
+- **Voitta**, the standard bookmarklet, loads the assistant straight into the
+  page. Browsers block a web page from loading scripts from `http://127.0.0.1`,
+  so this one needs [HTTPS](#optional-https-for-the-standard-bookmarklet).
+
+Click the bookmarklet on any page. The assistant panel opens beside it. Some
+pages refuse both bookmarklets: their Content-Security-Policy blocks the
+standard bookmarklet's script and the `eval` that the bridge bookmarklet
+needs. On such a page a click shows no assistant; use the
+[Chrome extension](#install-the-chrome-extension).
 
 ### Optional: HTTPS for the standard bookmarklet
 
@@ -115,52 +161,6 @@ docker run -d --name voitta-bookmarklet --restart unless-stopped \
 The backend then serves `https://127.0.0.1:12358`. Open
 <https://127.0.0.1:12358/bookmarklets> again and drag the standard
 bookmarklet. The bridge port, 12359, stays plain HTTP by design.
-
-### Chrome extension, for pages that block both bookmarklets
-
-Some pages refuse both bookmarklets: their Content-Security-Policy blocks the
-standard bookmarklet's script and the `eval` that the bridge bookmarklet
-needs. On such a page a click on the bookmarklet shows no assistant. The
-Chrome extension opens the same assistant there. It needs Chrome 135 or
-later. Get it at the version your backend runs, in one of two ways:
-
-- Download `voitta-extension-X.Y.Z.zip` from that version's
-  [release](https://github.com/voitta-ai/voitta-bookmarklet/releases) and
-  unzip it. It holds one folder, `voitta-extension/`. Releases after 0.3.0
-  have it.
-- Or build it in a checkout of this repo (with Node.js 20+):
-
-  ```bash
-  ./extension/build.sh        # builds the widget into extension/
-  ```
-
-1. Open `chrome://extensions`, turn on **Developer mode**, click **Load
-   unpacked** and select the folder: `voitta-extension/` from the zip, or
-   `extension/` in the checkout. The card should show the ID
-   `cgcipboiieipdcbonhefjcgcikliboic`, the one the backend trusts by default.
-2. On that card, click **Details** and turn on **Allow User Scripts**. The
-   assistant needs it to act on such a page (click, type). Reading the page
-   works without it.
-3. Open the page, click the **Voitta** icon in the toolbar, and click
-   **Allow** the first time on a site.
-
-The extension can also record a manual test of a site, with steps and pictures,
-and ask the AI about it: see
-[Recording a test](extension/README.md#recording-a-test).
-
-The extension talks to `http://127.0.0.1:12359`, the plain-HTTP port that the
-Docker quick start and `./start.sh` serve. To use another address, right-click
-the Voitta icon and choose **Options**. That page is the extension's own: the
-backend address is not in the assistant's Settings. The extension has not been
-tried with a shared server yet.
-
-If the panel opens but its status dot stays grey and messages get no reply,
-the backend is older than the extension: upgrade it. After you upgrade Voitta,
-bring the extension to the same version, because it carries its own copy of
-the widget: replace the `voitta-extension/` folder, in the same place, with
-the one from the new release's zip, or run `./extension/build.sh` again. Then
-click reload on the extension's card.
-[`extension/README.md`](extension/README.md) has the details and the limits.
 
 ## Other ways to run it
 
@@ -315,7 +315,7 @@ voitta-bookmarklet/
 ├── backend/          FastAPI + Chainlit, agent loop, tool registry
 ├── frontend/         Vite IIFE bundle, React widget, primitives
 ├── plugins/          Host-scoped extensions (manifest + BE module + FE widget + docs + prompt)
-├── extension/        Chrome extension for pages whose CSP blocks both bookmarklets
+├── extension/        Chrome extension, the recommended way to open the widget
 ├── docs/             *** MASTER COPY of all prose docs ***
 ├── lib-sources/      Vendored libraries as git submodules (see below)
 ├── rag/              Built RAG indexes (gitignored, rebuildable)

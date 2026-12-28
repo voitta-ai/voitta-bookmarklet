@@ -1,6 +1,6 @@
 # Overview
 
-Voitta Bookmarklet is a local AI assistant that runs on your Mac and injects a chat widget into any browser tab via a bookmarklet.
+Voitta Bookmarklet is a local AI assistant that runs on your Mac and injects a chat widget into any browser tab via a Chrome extension (recommended for now) or a bookmarklet.
 
 ## What it does
 
@@ -23,7 +23,7 @@ Voitta Bookmarklet is a local AI assistant that runs on your Mac and injects a c
 |---|---|
 | Backend | FastAPI + Chainlit (Python) |
 | Frontend | React + Vite, compiled to IIFE widget |
-| Widget injection | Bookmarklet, shadow DOM |
+| Widget injection | Chrome extension (recommended) or bookmarklet, shadow DOM |
 | LLM providers | Anthropic, OpenAI, Gemini |
 | Report screenshots | `html-to-image` (SVG foreignObject) |
 | Persistence | SQLite at `~/Library/Application Support/Voitta Bookmarklet/backend/conversations.sqlite` |
