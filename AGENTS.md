@@ -1,8 +1,9 @@
 # AGENTS.md
 
-Voitta Bookmarklet is an AI assistant that a bookmarklet injects into any web
-page. It has a FastAPI + Chainlit backend (`backend/`), a React widget bundled
-into one IIFE, `widget.js` (`frontend/`), and host-scoped plugins (`plugins/`).
+Voitta Bookmarklet is an AI assistant that a Chrome extension (recommended for
+now) or a bookmarklet injects into any web page. It has a FastAPI + Chainlit
+backend (`backend/`), a React widget bundled into one IIFE, `widget.js`
+(`frontend/`), and host-scoped plugins (`plugins/`).
 `README.md` covers user-facing setup. `OPERATIONS.md` is the operator and
 data-flow reference; its file paths are the anchors, so re-check its line-level
 claims against the code.
@@ -79,9 +80,9 @@ replace the widget. To test the old-widget case (`stale_widget`), build
   `docs/` and `prompt.md`. Plugin frontends are bundled into `widget.js`.
 - `src/voitta_bookmarklet/`: the macOS `.app` launcher. Its briefcase config is
   the repo-root `pyproject.toml`.
-- `extension/`: the Chrome extension for pages whose CSP blocks both
-  bookmarklets. `extension/build.sh` copies in the built `widget.js`; see
-  `extension/README.md`.
+- `extension/`: the Chrome extension, the recommended way to open the widget. It
+  also works on pages whose CSP blocks both bookmarklets. `extension/build.sh`
+  copies in the built `widget.js`; see `extension/README.md`.
 - `backend/app/bookmarklets.py` is the only place the bookmarklet JS is written.
   The tray menu and the `/bookmarklets` page both call it.
 

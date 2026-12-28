@@ -35,9 +35,10 @@
 Voitta Bookmarklet is a macOS menu-bar app ([backend/app/desktop.py](backend/app/desktop.py),
 `rumps`) that hosts a single FastAPI/Chainlit ASGI app
 ([backend/app/main.py](backend/app/main.py)) on two local listeners — TLS on
-`127.0.0.1:12358` and plain-HTTP on `127.0.0.1:12359`. A **bookmarklet**
-injects a self-contained React widget (`widget.js`) into any page the user is
-on; the widget opens a Chainlit websocket back to the local backend, where an
+`127.0.0.1:12358` and plain-HTTP on `127.0.0.1:12359`. A **Chrome
+extension** (recommended for now, see [§3](#3-ports-tls--bookmarklet-delivery))
+or a **bookmarklet** injects a self-contained React widget (`widget.js`) into
+any page the user is on; the widget opens a Chainlit websocket back to the local backend, where an
 LLM **agent loop** runs chat turns with a host-gated tool registry. The user
 picks one of **four "brains"**: three API providers (`anthropic`, `openai`,
 `gemini`) that share the normalised in-process agent loop, plus
@@ -55,7 +56,7 @@ merged into the same registry.
 ```mermaid
 flowchart TB
     subgraph page["Any web page (user's browser tab)"]
-        BM["bookmarklet"] -->|injects| W["widget.js<br/>React in closed shadow DOM"]
+        BM["Chrome extension<br/>or bookmarklet"] -->|injects| W["widget.js<br/>React in closed shadow DOM"]
         PRIM["browser primitives<br/>(core + plugin widget.ts)"]
     end
 
@@ -111,7 +112,7 @@ flowchart TB
   isolation on the same codebase.
 - Tool visibility is recomputed **every turn** from the page host
   (`registry.visible_for_host`), so what the LLM can call depends on which
-  site the bookmarklet was clicked on.
+  site the widget was opened on.
 - Settings are re-read from disk **per turn / per call** (no restart needed
   for provider, model, API key, or MCP credential changes).
 - The three API providers share the normalised loop and are **freely
@@ -211,7 +212,7 @@ purple `compute`, blue `report`, yellow `drive_download`, green `rag`, orange
 | Listener | Port | Purpose |
 |----------|------|---------|
 | TLS | `127.0.0.1:12358` (`PORT`, [backend/app/config.py](backend/app/config.py)) | primary origin — `https:` so the widget is a Secure Context on https pages (no mixed-content blocks) |
-| Plain HTTP | `127.0.0.1:12359` (`PLAINTEXT_PORT`) | bridge popup for hardened-CSP sites (localhost http is still a Secure Context) |
+| Plain HTTP | `127.0.0.1:12359` (`PLAINTEXT_PORT`) | Chrome extension's default backend; bridge popup for hardened-CSP sites (localhost http is still a Secure Context) |
 
 Both listeners serve the **same ASGI app**. TLS uses mkcert-issued certs for
 `127.0.0.1` + `localhost`, signed by a local CA that `mkcert -install` puts in
@@ -224,6 +225,15 @@ the system trust store — the private key never leaves the machine.
 FastAPI catch-all route serves files from `FRONTEND_DIST`
 (env `VOITTA_FRONTEND_DIST`, dev fallback `frontend/dist/`) with
 `no-cache` headers, falling back to `index.html`, then to `widget.js` itself.
+
+### Chrome extension ([extension/](extension/README.md))
+
+The recommended way to open the widget for now. The extension injects its own
+bundled copy of `widget.js` with `chrome.scripting`, which the page's CSP does
+not govern, and its service worker carries the widget's backend traffic to
+`http://127.0.0.1:12359` (changeable on its options page). It needs no
+certificates and no bridge popup. Since it carries its own widget, update it
+together with the backend. It has not been tried with a shared server yet.
 
 ### Two bookmarklets ([backend/app/bookmarklets.py](backend/app/bookmarklets.py))
 
