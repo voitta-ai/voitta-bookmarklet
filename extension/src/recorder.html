@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Voitta test recorder</title>
+<link rel="stylesheet" href="popup.css">
+<link rel="stylesheet" href="recorder.css">
+</head>
+<body>
+  <h1>Test recorder</h1>
+  <p id="status" role="status"></p>
+
+  <form id="new" hidden>
+    <p>Records <span class="site" id="new-site"></span> in that tab only. Use a demo account and made-up documents:
+      pictures show what is on the page, except what you type into fields.</p>
+    <label for="example">Example being tried</label>
+    <input id="example" maxlength="100" placeholder="EI5.2">
+    <label for="expected">What should happen</label>
+    <textarea id="expected" rows="5" maxlength="8000" placeholder="Paste the story or example here. The AI compares the test with it."></textarea>
+    <div class="row"><button class="primary" type="submit">Start recording</button></div>
+  </form>
+
+  <section id="view" hidden>
+    <p><strong id="rec-title"></strong> <span id="rec-when"></span></p>
+    <div class="row">
+      <button id="stop" type="button" hidden>Stop recording</button>
+      <button id="refresh" type="button">Refresh</button>
+      <button id="download" type="button">Download</button>
+      <button id="delete" type="button">Delete recording</button>
+    </div>
+    <p class="hint">Kept on this computer until you download it or ask the AI. Remove any step or picture that shows
+      something private first.</p>
+    <label for="rec-expected">What should happen</label>
+    <textarea id="rec-expected" rows="4" maxlength="8000"></textarea>
+
+    <h2>Ask the AI</h2>
+    <div id="chat"></div>
+    <form id="ask-form">
+      <label for="question">Your question</label>
+      <textarea id="question" rows="3" maxlength="4000" required placeholder="Did this do what the story says?"></textarea>
+      <details>
+        <summary id="sent-summary"></summary>
+        <pre id="sent-text"></pre>
+        <div id="sent-pictures"></div>
+      </details>
+      <div class="row"><button class="primary" type="submit" id="send">Send</button></div>
+    </form>
+
+    <h2>Steps</h2>
+    <ol id="steps"></ol>
+  </section>
+
+  <section id="list" hidden>
+    <h2>Recordings on this computer</h2>
+    <ul id="recordings"></ul>
+    <p class="hint">To record, open the site, then right-click the Voitta icon and choose "Record a test on this page".</p>
+  </section>
+  <p class="foot"><a href="recorder.html">All recordings</a> · <a href="options.html">Settings</a></p>
+  <script type="module" src="recorder.js"></script>
+</body>
+</html>

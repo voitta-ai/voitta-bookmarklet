@@ -73,6 +73,49 @@ has the same envelope as before, plus `world: "user_script"`.
   That gives the page `eval` inside the user-script world, which its own CSP
   would otherwise forbid.
 
+## Recording a test
+
+For people who test a site by hand. It notes the steps, takes pictures, and
+lets the tester ask the AI whether the site did what the story says. Recording
+needs no backend; only questions to the AI do.
+
+1. Open the site, right-click the Voitta icon and choose **Record a test on
+   this page** (or click the icon, then **Record a test**).
+2. Write which example is being tried and what should happen, then click
+   **Start recording**. The first time, Chrome asks for access to that site.
+3. Test as usual. The bar in the corner has **Note or result** (a note,
+   Passed or Failed), **Ask the AI** and **Stop**.
+4. The recorder page shows the steps. Remove what should not be kept, ask
+   questions, or download a zip with `report.html` and the pictures.
+
+What is recorded (`src/recorder-bar.js`, `src/recorder-errors.js`):
+
+- Pages opened, buttons and links clicked, which fields were filled in, errors
+  on the page, and requests made with `fetch` that failed (method, address,
+  status).
+- Never what is typed: a field is named by its label, and filled-in fields and
+  embedded frames are painted over in pictures. Emails and long numbers in
+  labels and errors, the query part of addresses and long random parts of a
+  path are left out.
+- Anything else the page shows is in the pictures, including typed text that
+  the page repeats elsewhere. Use demo accounts, and look before sharing.
+- Only the one tab and the one site. On another site, such as a payment page,
+  it notes that the tab left and takes no pictures. A new tab that the site
+  opens is not recorded.
+
+Recordings stay in this browser's IndexedDB until they are deleted. A question
+goes to `POST /api/recorder/ask` (`backend/app/routes/recorder.py`) with
+exactly what the page lists under "What will be sent", and from there to the
+model provider chosen in the assistant's Settings. The model gets no tools. It
+needs a provider with an API key: the Claude subscription does not work here yet.
+
+`chrome.tabCapture` supplies the pictures (`src/recorder-offscreen.js`), because
+it carries on across page loads, where `activeTab` screenshots stop at the first
+other site. The capture can lag and show the previous page, so the bar's dot
+changes colour for each picture and a picture without that colour is dropped. A
+step therefore has no picture when the page changed at once, or when a dialog
+covers the bar.
+
 ## Build and load
 
 ```sh

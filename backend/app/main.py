@@ -298,6 +298,7 @@ from app.routes.admin import router as admin_router
 from app.routes.plugin_events import router as plugin_events_router
 from app.routes.google import router as google_router
 from app.routes.html_report import router as html_report_router
+from app.routes.recorder import router as recorder_router
 from app.routes.models import router as models_router
 from app.routes.plugins import router as plugins_router
 from app.routes.mcp_catalog import router as mcp_catalog_router
@@ -337,6 +338,7 @@ if _eval_config.enabled():
     app.include_router(eval_router)
 # Hardened-site bridge (/bridge, /bridge/relay.js, /bridge/boot.js). Must be
 # registered before the catch-all frontend route so it isn't shadowed.
+app.include_router(recorder_router)
 app.include_router(bridge_router)
 
 

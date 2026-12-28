@@ -16,6 +16,7 @@
 // (app.services.site_check trusts the tag only from Voitta's own extension ID).
 
 import { getBackend, bufToB64, b64ToBuf } from "./config.js";
+import "./recorder-sw.js";
 
 const TUNNEL = "voitta-tunnel";
 // Chrome caps one extension message at 64 MiB of JSON; base64 adds a third.

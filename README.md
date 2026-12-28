@@ -144,6 +144,10 @@ later. Get it at the version your backend runs, in one of two ways:
 3. Open the page, click the **Voitta** icon in the toolbar, and click
    **Allow** the first time on a site.
 
+The extension can also record a manual test of a site, with steps and pictures,
+and ask the AI about it: see
+[Recording a test](extension/README.md#recording-a-test).
+
 The extension talks to `http://127.0.0.1:12359`, the plain-HTTP port that the
 Docker quick start and `./start.sh` serve. To use another address, right-click
 the Voitta icon and choose **Options**. That page is the extension's own: the
