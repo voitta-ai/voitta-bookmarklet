@@ -6,6 +6,13 @@ const $ = (id) => document.getElementById(id);
 const status = (text) => { $("status").textContent = text; };
 $("options").onclick = (e) => { e.preventDefault(); chrome.runtime.openOptionsPage(); };
 
+$("record").onclick = async (e) => {
+  e.preventDefault();
+  const { recording } = await chrome.storage.session.get("recording");
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  await chrome.tabs.create({ url: `recorder.html?${recording ? `id=${recording.id}` : `tab=${tab.id}`}` });
+};
+
 async function launch(tabId) {
   status("Opening Voitta…");
   const r = await chrome.runtime.sendMessage({ t: "launch", tabId });
