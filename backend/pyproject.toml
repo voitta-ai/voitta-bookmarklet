@@ -23,6 +23,9 @@ dependencies = [
   "numpy>=1.26",
   # RAG: hybrid dense (Chroma + sentence-transformers) + sparse (BM25).
   "chromadb>=0.5.20",
+  # chromadb 1.5.9 breaks on tokenizers 1.x. Drop this limit, and require the fixed
+  # chromadb, once https://github.com/chroma-core/chroma/pull/8103 is released.
+  "tokenizers<1",
   "bm25s>=0.2.6",
   "PyStemmer>=2.2.0; platform_system != 'Windows'",
   # MCP (plugin-declared remote tool servers).

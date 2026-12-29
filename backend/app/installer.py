@@ -62,6 +62,8 @@ _CORE_HEAVY_PACKAGES: list[tuple[str, str]] = [
     ("h5py",       "h5py>=3.10"),
     ("matplotlib", "matplotlib>=3.8"),
     ("plotly",     "plotly>=5.20"),
+    # Before chromadb, which would pull in 1.x: see backend/pyproject.toml.
+    ("tokenizers", "tokenizers<1"),
     ("chromadb",   "chromadb>=0.5.20"),  # biggest: pulls onnxruntime + grpc
     ("rdflib",     "rdflib>=7.0"),
     ("networkx",   "networkx>=3.0"),
@@ -131,6 +133,7 @@ PACKAGE_BLURBS: dict[str, str] = {
     "h5py":        "h5py: HDF5 (.h5) reading and writing…",
     "matplotlib":  "matplotlib: static and animated plots…",
     "plotly":      "plotly: interactive WebGL charts…",
+    "tokenizers":  "tokenizers: text splitting for RAG search…",
     "chromadb":    "chromadb: vector database for RAG search (biggest download)…",
     "rdflib":      "rdflib: RDF knowledge graph — triples, SPARQL, OWL…",
     "networkx":    "networkx: graph algorithms and layout for flowcharts…",
