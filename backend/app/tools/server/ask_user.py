@@ -235,10 +235,13 @@ registry.register(
         name="ask_user_question",
         description=(
             "Ask the user one to four structured questions and WAIT for the "
-            "answer. Use it only when you are genuinely blocked on a decision "
-            "that is theirs to make — not for choices with a sensible default, "
-            "and not to confirm work you can verify yourself. Each question "
-            "offers 2–4 options; the user may also type a freeform reply, or "
+            "answer, in a dialog in the chat. Whenever you need a decision, a "
+            "go-ahead or a missing fact from the user, use this instead of "
+            "asking in prose. Not for choices with a sensible default, "
+            "and not to confirm work you can verify yourself. One decision per "
+            "question, with the facts needed to decide it. Each question "
+            "offers 2–4 options, your suggestion first with '(Recommended)' at "
+            "the end of its label; the user may also type a freeform reply, or "
             "dismiss. The call blocks until they respond (up to 30 minutes). "
             "Ask at most one thing at a time: a second call while one is "
             "pending fails. If the result has answered=false, do not invent an "

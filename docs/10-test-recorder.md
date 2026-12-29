@@ -96,10 +96,13 @@ first time, Chrome asks for access to this site: allow it, so that the panel can
 come back after a page loads.
 
 This sends a message to the assistant. It looks at the page and tells you where to
-start and what has to exist first, such as a listing. It is told to open pages or
-create things only after you say yes, and to leave the test itself to you.
+start and what has to exist first, such as a listing. Then it asks what it needs to
+know, one short question at a time. Pick an answer or type your own under
+**Other…**; at the end you can change your answers before you send them. It is told
+to open pages or create things only after you say yes, and to leave the test itself
+to you.
 
-![The assistant says what the test needs and asks before it opens a page](images/recorder-get-ready.png)
+![The assistant says what the test needs and asks in short steps](images/recorder-get-ready.png)
 
 When it opens another page, the panel, your picked example and the chat come back.
 Write `continue` if something is left to do.

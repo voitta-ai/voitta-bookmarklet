@@ -110,7 +110,7 @@ First only look, and tell me in a few lines:
 - which page I should start on
 - what has to exist first, such as an account, a listing or a setting, and whether it is there already
 
-Then ask me whether you should do it. Open a page or create something only after I say yes, with made-up data. Don't do any step of the test itself.
+Then ask me in the question dialog, not in text: whether you should do it, and anything you need to know for it, one decision per question. Open a page or create something only after I say yes, with made-up data. Don't do any step of the test itself.
 
 Loading another page ends your turn, so do it last and tell me before what is left. This chat comes back on the new page, and I'll write "continue".
 
