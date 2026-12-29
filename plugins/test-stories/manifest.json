@@ -1,0 +1,38 @@
+{
+  "name": "test-stories",
+  "version": "0.1.0",
+  "description": "Stories for the test recorder: pick the example you are trying from your project's own pages on GitHub. Off until you add a site.",
+  "host_patterns": [],
+  "docs_dir": "docs",
+
+  "settings_schema": {
+    "title": "Test stories · GitHub",
+    "fields": [
+      {
+        "key": "plugins.test-stories.repo",
+        "type": "text",
+        "label": "Repository",
+        "placeholder": "owner/name"
+      },
+      {
+        "key": "plugins.test-stories.ref",
+        "type": "text",
+        "label": "Branch",
+        "placeholder": "the repository's default branch"
+      },
+      {
+        "key": "plugins.test-stories.folder",
+        "type": "text",
+        "label": "Folder with the story pages",
+        "placeholder": "docs/product"
+      },
+      {
+        "key": "plugins.test-stories.token",
+        "type": "secret",
+        "label": "GitHub token",
+        "placeholder": "github_pat_…",
+        "help": "A fine-grained token for this one repository. Contents: Read-only is enough to list the stories. Add Issues: Read and write only if you also want to post results as comments. A public repository needs no token for the list."
+      }
+    ]
+  }
+}

@@ -22,6 +22,7 @@ API key, or a Claude subscription.
 - [Quick start (Docker)](#quick-start-docker)
 - [First run](#first-run)
   - [Install the Chrome extension](#install-the-chrome-extension)
+  - [Optional: stories for the test recorder](#optional-stories-for-the-test-recorder)
   - [Choose a model](#choose-a-model)
   - [Alternative: the bookmarklet](#alternative-the-bookmarklet)
   - [Optional: HTTPS for the standard bookmarklet](#optional-https-for-the-standard-bookmarklet)
@@ -108,6 +109,35 @@ the widget: replace the `voitta-extension/` folder, in the same place, with
 the one from the new release's zip, or run `./extension/build.sh` again. Then
 click reload on the extension's card.
 [`extension/README.md`](extension/README.md) has the details and the limits.
+
+### Optional: stories for the test recorder
+
+If your project keeps numbered stories in a GitHub repository, the recorder can
+offer them in a list and fill in what should happen. In the panel's Settings,
+open **Plugins**, click **test-stories**, add your site's host under **Yours**,
+and enter the repository, branch and folder below the MCP servers. Without this,
+the recorder has no list.
+
+A private repository needs a GitHub token. On GitHub, open **Settings →
+Developer settings → Personal access tokens → Fine-grained tokens → Generate new
+token**, and choose:
+
+| Field | Value |
+| --- | --- |
+| Resource owner | the account or organization that owns the repository |
+| Repository access | **Only select repositories**, and that one repository |
+| **Contents** permission | **Read-only**: lists the stories |
+| **Issues** permission | **Read and write**, only if you want to post results as comments |
+
+GitHub adds **Metadata: Read-only** by itself. Nothing else is needed. An
+organization can require an owner's approval before the token works. Outside
+collaborators can't use a fine-grained token for an organization's repository.
+They need a classic token with the `repo` scope, which reaches every repository
+they can open, with write access.
+
+The token is stored in plain text in `settings.json`, like the API keys, and is
+sent only to `api.github.com`. The page format and the details are in
+[`plugins/test-stories/docs/test-stories.md`](plugins/test-stories/docs/test-stories.md).
 
 ### Choose a model
 
@@ -302,8 +332,9 @@ for each plugin with settings. They are stored in
 `~/.config/voitta-bookmarklet/settings.json`, or `/data/config/settings.json`
 under Docker. You don't need to edit that file by hand.
 
-Plugins add site-specific tools and prompts. Six ship today: `default`
-(always on), `ebay`, `google`, `linkedin`, `veed` and `voitta-enterprise`. See
+Plugins add site-specific tools and prompts. These ship today: `default`
+(always on), `ebay`, `google`, `hedgehog`, `linkedin`, `runpod`, `test-stories`
+(off until you add a site), `veed` and `voitta-enterprise`. See
 [docs/05-plugins.md](docs/05-plugins.md).
 
 ## Development

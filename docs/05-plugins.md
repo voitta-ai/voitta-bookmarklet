@@ -31,7 +31,9 @@ Plugins extend Voitta with host-specific system prompts, backend tools, frontend
 }
 ```
 
-All fields except `name` are optional.
+All fields except `name` are optional. `"host_patterns": []` means no site until the user adds one in Settings; leaving the field out means every site.
+
+A `settings_schema` field of type `secret` is never sent back to the widget: `GET /api/settings` returns `has_<name>` instead of its value.
 
 ## Host gating
 

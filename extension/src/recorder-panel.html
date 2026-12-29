@@ -11,6 +11,11 @@
 
     <form id="new" hidden>
       <p class="hint">Records this tab, on this site only. Pictures show what is on the page, except what you type: use a demo account.</p>
+      <div class="stories" hidden>
+        <label for="story">Pick it from the stories (optional)</label>
+        <select id="story"></select>
+      </div>
+      <p id="stories-error" class="hint" hidden></p>
       <label for="example">Example being tried (optional)</label>
       <input id="example" maxlength="100" placeholder="EI5.2">
       <label for="expected">What should happen (optional)</label>
@@ -22,6 +27,10 @@
     <section id="view" hidden>
       <p id="head"><span id="dot"></span><strong id="title"></strong> <span id="when" class="hint"></span></p>
       <form id="note-form" hidden>
+        <div class="stories" hidden>
+          <label for="note-story">Pick it from the stories</label>
+          <select id="note-story"></select>
+        </div>
         <label for="note-example">Example being tried</label>
         <input id="note-example" maxlength="100" placeholder="EI5.2">
         <label for="note">What you saw</label>
@@ -35,11 +44,23 @@
       <div class="row">
         <button id="ask" class="primary" type="button">Ask in chat</button>
         <button id="stop" class="deck" type="button"><span class="stop-icon" aria-hidden="true"></span>Stop</button>
+        <button id="draft" type="button" hidden>GitHub comment</button>
         <button id="download" type="button">Download</button>
         <button id="delete" type="button">Delete</button>
         <button id="again" type="button">New recording</button>
       </div>
       <p id="sent-hint" class="hint"></p>
+      <form id="comment" hidden>
+        <label for="comment-body">Comment with the results. Check it: everyone who can see the issue can read it.</label>
+        <textarea id="comment-body" rows="7" maxlength="60000"></textarea>
+        <label for="issue">Issue number in <span id="repo"></span></label>
+        <input id="issue" type="number" min="1" step="1" required>
+        <div class="row">
+          <button id="post" class="primary" type="submit"></button>
+          <button id="comment-close" type="button">Cancel</button>
+        </div>
+      </form>
+      <p id="posted" class="hint" hidden></p>
       <details>
         <summary>What should happen</summary>
         <textarea id="rec-expected" rows="4" maxlength="8000" aria-label="What should happen"></textarea>
