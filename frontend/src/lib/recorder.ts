@@ -12,10 +12,13 @@ export interface RecorderDraft {
 interface VoittaExt {
   recorderFrame?: string;
   openRecorder?: "show" | "keep" | null;
+  openPanel?: boolean;
 }
 
 /** Fired on window by the extension's service worker. */
 export const RECORDER_OPEN_EVENT = "voitta-recorder-open";
+/** The same, for a click on the toolbar icon while the widget is on the page. */
+export const PANEL_OPEN_EVENT = "voitta-open";
 
 function ext(): VoittaExt | undefined {
   return (window as unknown as { __voittaExt?: VoittaExt }).__voittaExt;
@@ -23,6 +26,11 @@ function ext(): VoittaExt | undefined {
 
 export function recorderFrameUrl(): string | null {
   return ext()?.recorderFrame ?? null;
+}
+
+/** The toolbar icon was clicked: open the panel even if it was folded last time. */
+export function panelOpenAtLaunch(): boolean {
+  return ext()?.openPanel === true;
 }
 
 /** "show": open the panel at the recorder. "keep": the page was reloaded during a recording, or while getting ready for one. */
