@@ -92,7 +92,7 @@ runs, in one of two ways:
    page.
 
 The extension can also record a manual test of a site, with steps and pictures,
-and ask the AI about it: see
+from the round button in the panel's header, and ask the assistant about it: see
 [Recording a test](extension/README.md#recording-a-test).
 
 The extension talks to `http://127.0.0.1:12359`, the plain-HTTP port that the

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Voitta test recorder</title>
+<link rel="stylesheet" href="recorder-panel.css">
+</head>
+<body>
+  <main id="main">
+    <p id="status" role="status"></p>
+
+    <form id="new" hidden>
+      <p class="hint">Records this tab, on this site only. Pictures show what is on the page, except what you type: use a demo account.</p>
+      <label for="example">Example being tried (optional)</label>
+      <input id="example" maxlength="100" placeholder="EI5.2">
+      <label for="expected">What should happen (optional)</label>
+      <textarea id="expected" rows="3" maxlength="8000" placeholder="Paste the story here. The assistant compares the test with it."></textarea>
+      <div class="row"><button class="primary" type="submit">Start recording</button></div>
+      <div id="earlier" hidden><h2>Earlier recordings of this site</h2><ul id="recordings"></ul></div>
+    </form>
+
+    <section id="view" hidden>
+      <p id="head"><span id="dot"></span><strong id="title"></strong> <span id="when" class="hint"></span></p>
+      <form id="note-form" hidden>
+        <label for="note-example">Example being tried</label>
+        <input id="note-example" maxlength="100" placeholder="EI5.2">
+        <label for="note">What you saw</label>
+        <textarea id="note" rows="2" maxlength="1500"></textarea>
+        <div class="row">
+          <button type="button" data-kind="note">Save note</button>
+          <button type="button" data-kind="passed">Passed</button>
+          <button type="button" data-kind="failed">Failed</button>
+        </div>
+      </form>
+      <div class="row">
+        <button id="ask" class="primary" type="button">Ask in chat</button>
+        <button id="stop" type="button">Stop</button>
+        <button id="download" type="button">Download</button>
+        <button id="delete" type="button">Delete</button>
+        <button id="again" type="button">New recording</button>
+      </div>
+      <p id="sent-hint" class="hint"></p>
+      <details>
+        <summary>What should happen</summary>
+        <textarea id="rec-expected" rows="4" maxlength="8000" aria-label="What should happen"></textarea>
+      </details>
+      <details id="steps-box" open>
+        <summary id="steps-summary"></summary>
+        <ol id="steps"></ol>
+      </details>
+    </section>
+  </main>
+  <script type="module" src="recorder-panel.js"></script>
+</body>
+</html>

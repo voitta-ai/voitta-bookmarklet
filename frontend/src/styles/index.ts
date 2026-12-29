@@ -28,6 +28,7 @@ import tokenModal from "./components/token-modal.css?inline";
 import questionCard from "./components/question-card.css?inline";
 import routines from "./components/routines.css?inline";
 import notices from "./components/notices.css?inline";
+import recorder from "./components/recorder.css?inline";
 
 export const cssText = [
   tokens,
@@ -50,4 +51,5 @@ export const cssText = [
   questionCard,
   routines,
   notices,
+  recorder,
 ].join("\n\n");

@@ -21,6 +21,7 @@ import TokenPromptModal from "./TokenPromptModal";
 import type { ImageAttachment } from "./lib/image-attach";
 import { isFileAttachment, prepareAttachments, type Attachment } from "./lib/attachments";
 import { useAuthConnect } from "./lib/useAuthConnect";
+import type { RecorderDraft } from "./lib/recorder";
 import { useRoutineScheduler } from "./lib/useRoutineScheduler";
 import { announceAgent, holdStore, markStopped, releaseHold, resetAgent } from "./lib/pageClock";
 import { clearNotice, setChatHandle, showNotice } from "./lib/notices";
@@ -50,6 +51,9 @@ interface Props {
   // the pane on mount. The turn is already armed to resume it server-side; this
   // just makes the prior messages visible. null = fresh conversation.
   sdkResumeSessionId?: string | null;
+  // A test recording to put in the composer, for the user to check and send.
+  draft?: RecorderDraft | null;
+  onDraftTaken?: () => void;
 }
 
 export default function ChatPane({
@@ -57,6 +61,8 @@ export default function ChatPane({
   hasApiKey,
   threadId,
   sdkResumeSessionId,
+  draft,
+  onDraftTaken,
 }: Props) {
   // useAuthConnect is Chainlit's useChatSession, which takes no args — the
   // connection target is configured on the ChainlitContext provider, not here.
@@ -288,6 +294,14 @@ export default function ChatPane({
     if (prepared.length) setAttachments((prev) => [...prev, ...prepared]);
   }
 
+  const [suggestion, setSuggestion] = useState<{ text: string } | null>(null);
+  useEffect(() => {
+    if (!draft) return;
+    void onAttach(draft.files);
+    setSuggestion({ text: draft.question });
+    onDraftTaken?.();
+  }, [draft, onDraftTaken]);
+
   function onRemoveAttachment(i: number) {
     setAttachments((prev) => prev.filter((_, idx) => idx !== i));
   }
@@ -347,6 +361,7 @@ export default function ChatPane({
       <Composer
         busy={busy}
         attachments={attachments}
+        suggestion={suggestion}
         onAttach={onAttach}
         onRemoveAttachment={onRemoveAttachment}
         onSend={onSend}

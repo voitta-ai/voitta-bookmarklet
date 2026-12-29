@@ -16,7 +16,7 @@
 // (app.services.site_check trusts the tag only from Voitta's own extension ID).
 
 import { getBackend, bufToB64, b64ToBuf } from "./config.js";
-import "./recorder-sw.js";
+import { setLauncher } from "./recorder-sw.js";
 
 const TUNNEL = "voitta-tunnel";
 // Chrome caps one extension message at 64 MiB of JSON; base64 adds a third.
@@ -29,7 +29,20 @@ async function inject(tabId, world, opts) {
   return res[0]?.result;
 }
 
-async function launch(tabId) {
+const launching = new Map(); // tabId -> the launch under way
+
+function launch(tabId, opts) {
+  const work = (launching.get(tabId) || Promise.resolve()).catch(() => {}).then(() => launchNow(tabId, opts));
+  launching.set(tabId, work);
+  const done = () => { if (launching.get(tabId) === work) launching.delete(tabId); };
+  work.then(done, done);
+  return work;
+}
+setLauncher(launch);
+
+// recorder: "show" also opens the panel at the test recorder. "keep" is for a page
+// load during a recording: the recorder is there, the panel open or closed as it was.
+async function launchNow(tabId, { recorder = null } = {}) {
   const state = await inject(tabId, "MAIN", {
     func: () =>
       window.__voittaExt ? (window.__voittaExt.ready ? "booted" : "partial")
@@ -38,7 +51,12 @@ async function launch(tabId) {
   });
   if (state === "partial") throw new Error("an earlier launch failed part-way; reload the page and try again");
   // A page keeps the widget it loaded; a second copy would not replace it.
-  if (state !== "fresh") return { ok: true, state };
+  if (state !== "fresh") {
+    if (recorder === "show" && state === "booted") {
+      await inject(tabId, "MAIN", { func: () => { window.dispatchEvent(new Event("voitta-recorder-open")); } });
+    }
+    return { ok: true, state };
+  }
 
   const backend = await getBackend();
   const nonce = crypto.randomUUID();
@@ -46,8 +64,8 @@ async function launch(tabId) {
   // port, and both must exist before the widget makes its first request (the
   // shim queues requests until the port arrives).
   await inject(tabId, "MAIN", {
-    func: (b, n, f) => { window.__voittaExt = { backend: b, nonce: n, reportFrame: f }; },
-    args: [backend, nonce, chrome.runtime.getURL("src/report-frame.html")],
+    func: (b, n, f, r, o) => { window.__voittaExt = { backend: b, nonce: n, reportFrame: f, recorderFrame: r, openRecorder: o }; },
+    args: [backend, nonce, chrome.runtime.getURL("src/report-frame.html"), chrome.runtime.getURL("src/recorder-panel.html"), recorder],
   });
   await inject(tabId, "MAIN", { files: ["src/page-shim.js"] });
   await inject(tabId, "ISOLATED", {

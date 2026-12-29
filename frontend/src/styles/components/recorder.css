@@ -1,0 +1,24 @@
+/* ─── test recorder (extension only), framed above the chat ──────────────── */
+.recorder-pane {
+  flex: none;
+  display: block;
+  width: 100%;
+  max-height: 55vh;
+  border: 0;
+  border-bottom: 1px solid var(--voitta-border);
+}
+header .hbtn.recorder-toggle {
+  display: flex;
+  align-items: center;
+  padding: 4px 5px;
+}
+header .recorder-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+}
+header .recorder-toggle.is-recording .recorder-dot {
+  background: #ef4444;
+  border-color: #ef4444;
+}

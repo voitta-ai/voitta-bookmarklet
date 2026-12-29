@@ -77,17 +77,33 @@ has the same envelope as before, plus `world: "user_script"`.
 ## Recording a test
 
 For people who test a site by hand. It notes the steps, takes pictures, and
-lets the tester ask the AI whether the site did what the story says. It needs no
-backend: only the extension, and an Anthropic API key for the questions.
+lets the tester ask the AI whether the site did what the story says.
 
-1. Open the site, right-click the Voitta icon and choose **Record a test on
-   this page** (or click the icon, then **Record a test**).
-2. Write which example is being tried and what should happen, then click
-   **Start recording**. The first time, Chrome asks for access to that site.
-3. Test as usual. The bar in the corner has **Note or result** (a note,
-   Passed or Failed), **Ask the AI** and **Stop**.
-4. The recorder page shows the steps. Remove what should not be kept, ask
-   questions, or download a zip with `report.html` and the pictures.
+1. Open the assistant on the site and click the round **Record a test** button
+   in its header, or right-click the Voitta icon and choose **Record a test on
+   this page**.
+2. If you like, write which example is being tried and what should happen, then
+   click **Start recording**. The first time, Chrome asks for access to that site.
+3. Test as usual. The panel lists the steps and takes notes, **Passed** and
+   **Failed**. The page has a small bar with **Stop**. When a page loads, the
+   panel comes back by itself, with a new chat; earlier chats are in the
+   conversation list.
+4. **Ask in chat** adds the steps and the ticked pictures to your message, during
+   the recording or after it. Check it, then send: it goes to the provider and
+   model that the assistant uses. Remove what should not be sent first. The
+   recorder folds away to make room; its button in the header brings it back.
+5. After **Stop**, the panel keeps the recording for review, with a download: a
+   zip with `report.html` and the pictures.
+
+The bookmarklets can't record: the pictures and the recording across page loads
+need the extension.
+
+### Without a backend
+
+Where the assistant can't open (no backend, or a site that isn't approved),
+**Record a test on this page** opens a recorder page in a tab of its own, and the
+bar in the page takes the notes. Questions then need an Anthropic API key on the
+options page.
 
 What is recorded (`src/recorder-bar.js`, `src/recorder-errors.js`):
 
@@ -104,12 +120,21 @@ What is recorded (`src/recorder-bar.js`, `src/recorder-errors.js`):
   it notes that the tab left and takes no pictures. A new tab that the site
   opens is not recorded.
 
-Recordings stay in this browser's IndexedDB until they are deleted. A question
-goes from the browser straight to the Claude API (`src/recorder-ai.js`), with
-exactly what the page lists under "What will be sent" and no tools. The key is
-saved on the options page, unencrypted in this browser's local storage, out of
-reach of web pages. Use a separate key with a spending limit. The assistant's
-own providers and the Claude subscription are not used here.
+Recordings stay in this browser's IndexedDB until they are deleted. From the
+panel, only **Ask in chat** passes one on, and then it is an ordinary chat message
+with attachments. On the recorder page, a question goes from the browser straight
+to the Claude API (`src/recorder-ai.js`), with exactly what the page lists under
+"What will be sent" and no tools. The key is saved on the options page, unencrypted
+in this browser's local storage, out of reach of web pages. Use a separate key with
+a spending limit.
+
+The recorder in the panel (`src/recorder-panel.js`) is an extension page that the
+widget frames, so the site can't read it or see what is typed in it. It reads
+recordings through the service worker, because Chrome gives a framed extension page
+separate storage for each site. Any site can frame it, so it only ever shows the
+recordings of the site that embeds it, and takes no messages from that site. What
+"Ask in chat" adds is in the widget, which the site's scripts can reach, like
+everything in the chat. The panel is painted over in pictures.
 
 `chrome.tabCapture` supplies the pictures (`src/recorder-offscreen.js`), because
 it carries on across page loads, where `activeTab` screenshots stop at the first

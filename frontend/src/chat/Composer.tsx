@@ -54,6 +54,8 @@ const ICON_STOP = (
 interface Props {
   busy: boolean;
   attachments: Attachment[];
+  /** Text to start with. Never replaces what the user has already written. */
+  suggestion?: { text: string } | null;
   onAttach: (files: File[]) => void;
   onRemoveAttachment: (index: number) => void;
   onSend: (text: string) => void;
@@ -63,6 +65,7 @@ interface Props {
 export default function Composer({
   busy,
   attachments,
+  suggestion,
   onAttach,
   onRemoveAttachment,
   onSend,
@@ -80,6 +83,12 @@ export default function Composer({
     ta.style.height = "auto";
     ta.style.height = Math.min(160, Math.max(36, ta.scrollHeight)) + "px";
   }, [value]);
+
+  useEffect(() => {
+    if (!suggestion) return;
+    setValue((v) => v || suggestion.text);
+    taRef.current?.focus();
+  }, [suggestion]);
 
   function submit() {
     if (busy) return;
