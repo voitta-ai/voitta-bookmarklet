@@ -15,7 +15,7 @@
       <input id="example" maxlength="100" placeholder="EI5.2">
       <label for="expected">What should happen (optional)</label>
       <textarea id="expected" rows="3" maxlength="8000" placeholder="Paste the story here. The assistant compares the test with it."></textarea>
-      <div class="row"><button class="primary" type="submit">Start recording</button></div>
+      <div class="row"><button class="deck" type="submit"><span class="rec-icon" aria-hidden="true"></span>Start recording</button></div>
       <div id="earlier" hidden><h2>Earlier recordings of this site</h2><ul id="recordings"></ul></div>
     </form>
 
@@ -34,7 +34,7 @@
       </form>
       <div class="row">
         <button id="ask" class="primary" type="button">Ask in chat</button>
-        <button id="stop" type="button">Stop</button>
+        <button id="stop" class="deck" type="button"><span class="stop-icon" aria-hidden="true"></span>Stop</button>
         <button id="download" type="button">Download</button>
         <button id="delete" type="button">Delete</button>
         <button id="again" type="button">New recording</button>

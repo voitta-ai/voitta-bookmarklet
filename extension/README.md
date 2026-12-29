@@ -79,19 +79,20 @@ has the same envelope as before, plus `world: "user_script"`.
 For people who test a site by hand. It notes the steps, takes pictures, and
 lets the tester ask the AI whether the site did what the story says.
 
-1. Open the assistant on the site and click the round **Record a test** button
+1. Open the assistant on the site and click the red circle (**Record a test**)
    in its header, or right-click the Voitta icon and choose **Record a test on
    this page**.
 2. If you like, write which example is being tried and what should happen, then
    click **Start recording**. The first time, Chrome asks for access to that site.
 3. Test as usual. The panel lists the steps and takes notes, **Passed** and
-   **Failed**. The page has a small bar with **Stop**. When a page loads, the
+   **Failed**. The square **Stop** button is there and in a small bar in the page;
+   the red circle in the header blinks until then. When a page loads, the
    panel comes back by itself, with a new chat; earlier chats are in the
    conversation list.
 4. **Ask in chat** adds the steps and the ticked pictures to your message, during
    the recording or after it. Check it, then send: it goes to the provider and
    model that the assistant uses. Remove what should not be sent first. The
-   recorder folds away to make room; its button in the header brings it back.
+   recorder folds away to make room; the red circle in the header brings it back.
 5. After **Stop**, the panel keeps the recording for review, with a download: a
    zip with `report.html` and the pictures.
 

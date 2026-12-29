@@ -487,7 +487,7 @@ export default function Drawer({ backendOrigin }: Props) {
                 <button
                   className={`hbtn recorder-toggle${recorderShown ? " active" : ""}${recording ? " is-recording" : ""}`}
                   type="button"
-                  title={recording ? "Recording a test" : "Record a test"}
+                  title={recording ? "Recording: show or hide the recorder" : "Record a test"}
                   aria-label="Test recorder"
                   aria-pressed={recorderShown}
                   onClick={() => setRecorderShown((s) => !s)}

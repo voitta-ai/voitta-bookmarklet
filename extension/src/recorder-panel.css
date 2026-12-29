@@ -29,3 +29,8 @@ ul, ol { padding-left: 24px; margin: 6px 0; }
 .tools label { display: flex; align-items: center; margin: 0 10px 0 0; }
 .failed, .error { color: var(--bad); }
 .passed { color: var(--good); }
+/* As on a tape recorder: a red circle records, a square stops. */
+.deck { font-weight: 600; }
+.rec-icon, .stop-icon { display: inline-block; width: 11px; height: 11px; margin-right: 7px; vertical-align: -1px; }
+.rec-icon { border-radius: 50%; background: #ef4444; }
+.stop-icon { background: currentColor; }

@@ -13,12 +13,18 @@ header .hbtn.recorder-toggle {
   padding: 4px 5px;
 }
 header .recorder-dot {
-  width: 10px;
-  height: 10px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
-  border: 1.5px solid currentColor;
+  background: #ef4444;
 }
 header .recorder-toggle.is-recording .recorder-dot {
-  background: #ef4444;
-  border-color: #ef4444;
+  box-shadow: 0 0 0 2px var(--voitta-bg, transparent), 0 0 0 4px #ef4444;
+  animation: recorder-blink 1.2s ease-in-out infinite;
+}
+@keyframes recorder-blink {
+  50% { opacity: 0.35; }
+}
+@media (prefers-reduced-motion: reduce) {
+  header .recorder-toggle.is-recording .recorder-dot { animation: none; }
 }

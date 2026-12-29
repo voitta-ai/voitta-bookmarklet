@@ -113,7 +113,8 @@
                    display: flex; gap: 6px; align-items: center; width: max-content; }
       form { margin-bottom: 6px; flex-direction: column; align-items: stretch; width: 260px; }
       form[hidden] { display: none; }
-      #dot { width: 12px; height: 12px; border-radius: 3px; background: #ef4444; }
+      #dot { width: 12px; height: 12px; border-radius: 50%; background: #ef4444; }
+      #stop::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 6px; background: currentColor; }
       .row { display: flex; gap: 6px; justify-content: flex-end; }
       button { font: inherit; color: inherit; background: #1e293b; border: 1px solid #475569; border-radius: 6px;
                padding: 3px 9px; cursor: pointer; }
