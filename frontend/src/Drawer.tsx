@@ -23,7 +23,7 @@ import RecorderPane from "./RecorderPane";
 import { PROVIDERS } from "./settings/GlobalSettings";
 import { fetchModels, getCachedModels } from "./lib/models";
 import { recallChat, rememberChat, selectSdkSession } from "./lib/chatResume";
-import { RECORDER_OPEN_EVENT, recorderAtLaunch, recorderFrameUrl, type RecorderDraft } from "./lib/recorder";
+import { PANEL_OPEN_EVENT, RECORDER_OPEN_EVENT, panelOpenAtLaunch, recorderAtLaunch, recorderFrameUrl, type RecorderDraft } from "./lib/recorder";
 import { activeTabState, reportCollapsedState, workspaceTabOpenState } from "./report/state";
 
 type View = "chat" | "settings";
@@ -248,7 +248,7 @@ export default function Drawer({ backendOrigin }: Props) {
   }, []);
 
   const [open, setOpen] = useState<boolean>(() => {
-    if (recorderAtLaunch() === "show") return true;
+    if (recorderAtLaunch() === "show" || panelOpenAtLaunch()) return true;
     try {
       return sessionStorage.getItem(STORE_OPEN) !== "0";
     } catch {
@@ -287,8 +287,13 @@ export default function Drawer({ backendOrigin }: Props) {
       setView("chat");
       setRecorderShown(true);
     };
+    const expand = () => setOpen(true);
     window.addEventListener(RECORDER_OPEN_EVENT, show);
-    return () => window.removeEventListener(RECORDER_OPEN_EVENT, show);
+    window.addEventListener(PANEL_OPEN_EVENT, expand);
+    return () => {
+      window.removeEventListener(RECORDER_OPEN_EVENT, show);
+      window.removeEventListener(PANEL_OPEN_EVENT, expand);
+    };
   }, []);
 
   // Effective light/dark. Recomputed when the persisted theme changes, and —

@@ -42,7 +42,9 @@ setLauncher(launch);
 
 // recorder: "show" also opens the panel at the test recorder. "keep" is for a page
 // load during a recording: the recorder is there, the panel open or closed as it was.
-async function launchNow(tabId, { recorder = null } = {}) {
+// `open`: the person clicked the toolbar icon, so show the panel even if it was
+// left folded to the edge.
+async function launchNow(tabId, { recorder = null, open = false } = {}) {
   const state = await inject(tabId, "MAIN", {
     func: () =>
       window.__voittaExt ? (window.__voittaExt.ready ? "booted" : "partial")
@@ -54,6 +56,8 @@ async function launchNow(tabId, { recorder = null } = {}) {
   if (state !== "fresh") {
     if (recorder === "show" && state === "booted") {
       await inject(tabId, "MAIN", { func: () => { window.dispatchEvent(new Event("voitta-recorder-open")); } });
+    } else if (open) {
+      await inject(tabId, "MAIN", { func: () => { window.dispatchEvent(new Event("voitta-open")); } });
     }
     return { ok: true, state };
   }
@@ -64,8 +68,8 @@ async function launchNow(tabId, { recorder = null } = {}) {
   // port, and both must exist before the widget makes its first request (the
   // shim queues requests until the port arrives).
   await inject(tabId, "MAIN", {
-    func: (b, n, f, r, o) => { window.__voittaExt = { backend: b, nonce: n, reportFrame: f, recorderFrame: r, openRecorder: o }; },
-    args: [backend, nonce, chrome.runtime.getURL("src/report-frame.html"), chrome.runtime.getURL("src/recorder-panel.html"), recorder],
+    func: (b, n, f, r, o, p) => { window.__voittaExt = { backend: b, nonce: n, reportFrame: f, recorderFrame: r, openRecorder: o, openPanel: p }; },
+    args: [backend, nonce, chrome.runtime.getURL("src/report-frame.html"), chrome.runtime.getURL("src/recorder-panel.html"), recorder, open],
   });
   await inject(tabId, "MAIN", { files: ["src/page-shim.js"] });
   await inject(tabId, "ISOLATED", {
@@ -83,7 +87,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   // extension, but their sender.url is the page's.
   if (sender.id !== chrome.runtime.id || sender.url !== chrome.runtime.getURL("src/popup.html")
       || msg?.t !== "launch") return;
-  launch(msg.tabId).then(reply, (err) => reply({ ok: false, error: String(err?.message || err) }));
+  launch(msg.tabId, { open: true }).then(reply, (err) => reply({ ok: false, error: String(err?.message || err) }));
   return true;
 });
 
