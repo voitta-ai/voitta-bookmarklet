@@ -86,12 +86,15 @@ def workspace_dir() -> Path:
 def subprocess_env() -> dict[str, str]:
     """Env for the engine subprocess: inherit the parent, point
     ``CLAUDE_CONFIG_DIR`` at the per-user dir, inject the stored subscription
-    token as ``CLAUDE_CODE_OAUTH_TOKEN``, and strip ``ANTHROPIC_API_KEY`` so the
-    subscription token wins (the API key would otherwise outrank it)."""
+    token as ``CLAUDE_CODE_OAUTH_TOKEN``, and blank ``ANTHROPIC_API_KEY`` so the
+    subscription token wins (the API key would otherwise outrank it).
+
+    Blank, not removed: the SDK lays this over the parent's environment, so a
+    variable that is only missing here comes back. The engine ignores empty ones."""
     env = dict(os.environ)
     env["CLAUDE_CONFIG_DIR"] = str(config_dir())
-    env.pop("ANTHROPIC_API_KEY", None)
-    env.pop("ANTHROPIC_AUTH_TOKEN", None)
+    env["ANTHROPIC_API_KEY"] = ""
+    env["ANTHROPIC_AUTH_TOKEN"] = ""
     # AskUserQuestion option previews. The TS-only ``toolConfig`` SDK option is
     # just a setter for this env var (verified in the bundled engine binary);
     # the Python SDK lacks the option, so set the var directly. "markdown" —
@@ -101,10 +104,7 @@ def subprocess_env() -> dict[str, str]:
     from app.services.agent_sdk.credentials import load_token
 
     token = load_token()
-    if token:
-        env["CLAUDE_CODE_OAUTH_TOKEN"] = token
-    else:
-        env.pop("CLAUDE_CODE_OAUTH_TOKEN", None)
+    env["CLAUDE_CODE_OAUTH_TOKEN"] = token or ""
     return env
 
 

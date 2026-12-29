@@ -180,7 +180,10 @@ function PluginCard({
           {everywhere ? (
             <span className="muted">active everywhere (*)</span>
           ) : (
-            plugin.host_patterns.map((h) => <Chip key={h} text={h} />)
+            <>
+              {plugin.host_patterns.length === 0 && <span className="muted">(none)</span>}
+              {plugin.host_patterns.map((h) => <Chip key={h} text={h} />)}
+            </>
           )}
         </HostRow>
         {!everywhere && (
@@ -242,9 +245,6 @@ function PluginCard({
         </p>
       )}
 
-      {open && (
-        <PluginMCPSettings backendOrigin={backendOrigin} pluginName={plugin.name} onSaved={onSaved} />
-      )}
       {expandable && open && plugin.settings_schema && (
         <div
           style={{
@@ -272,6 +272,9 @@ function PluginCard({
             )}
           />
         </div>
+      )}
+      {open && (
+        <PluginMCPSettings backendOrigin={backendOrigin} pluginName={plugin.name} onSaved={onSaved} />
       )}
     </div>
   );
