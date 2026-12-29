@@ -80,7 +80,6 @@ _AUTH_HINTS = (
     "log in",
     "login",
     "oauth",
-    "credit balance",
     "please run /login",
     "setup-token",
     "expired",

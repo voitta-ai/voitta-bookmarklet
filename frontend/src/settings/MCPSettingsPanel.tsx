@@ -207,10 +207,11 @@ export function PluginMCPSettings({ backendOrigin, pluginName, onSaved }: {
   onSaved: () => void;
 }) {
   const { servers, error, loading, reload } = useCatalog(backendOrigin);
+  const enabled = servers.filter((s) => s.bindings.some((b) => b.plugin === pluginName && b.enabled)).length;
   return (
-    <div className="mcp-settings mcp-plugin-settings">
-      <h4 style={{ margin: "0 0 6px" }}>MCP servers</h4>
-      <p className="muted" style={{ fontSize: 12 }}>Server URLs and default tokens are managed in the MCP tab. Enable a server here and optionally override its token for this plugin.</p>
+    <details className="mcp-settings mcp-plugin-settings mcp-plugin-list">
+      <summary>Extra tools from MCP servers (optional) <span className="mcp-badge">{enabled} enabled</span></summary>
+      <p className="muted" style={{ fontSize: 12 }}>Gives the assistant a server's tools on this plugin's sites. The plugin works without it. Server URLs and default tokens are managed in the MCP tab.</p>
       {loading && <p className="muted">Loading…</p>}
       {error && <p role="alert">{error} <button onClick={() => void reload()}>Retry</button></p>}
       {!loading && !error && servers.length === 0 && <p className="muted">Add a server in the MCP tab first.</p>}
@@ -220,7 +221,7 @@ export function PluginMCPSettings({ backendOrigin, pluginName, onSaved }: {
             await reload(); onSaved();
           }} />
       ))}
-    </div>
+    </details>
   );
 }
 

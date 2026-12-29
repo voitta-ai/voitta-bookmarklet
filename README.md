@@ -115,7 +115,7 @@ click reload on the extension's card.
 If your project keeps numbered stories in a GitHub repository, the recorder can
 offer them in a list and fill in what should happen. In the panel's Settings,
 open **Plugins**, click **test-stories**, add your site's host under **Yours**,
-and enter the repository, branch and folder below the MCP servers. Without this,
+and enter the repository, branch and folder. Without this,
 the recorder has no list.
 
 A private repository needs a GitHub token. On GitHub, open **Settings →

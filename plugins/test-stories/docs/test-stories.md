@@ -11,8 +11,8 @@ In the panel, open Settings (gear icon) → **Plugins** → **test-stories**:
 
 1. Under **Yours**, add the host of the site you test, for example
    `staging.example.com`. Approve the site in the extension as usual.
-2. Click the plugin's name to expand it. Below the MCP servers, enter the **Repository** (`owner/name`), the **Branch** (empty: the
-   repository's default) and the **Folder** with the pages, such as `docs/product`.
+2. Click the plugin's name to expand it. Enter the **Repository** (`owner/name`),
+   the **Branch** (leave it empty for the repository's default branch) and the **Folder** with the pages, such as `docs/product`.
 3. For a private repository, or to post comments, save a **GitHub token**.
 
 There is one repository for all the hosts you add. Changes to the pages show up
