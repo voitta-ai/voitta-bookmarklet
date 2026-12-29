@@ -5,6 +5,8 @@
 export interface RecorderDraft {
   files: File[];
   question: string;
+  /** Send it at once: the person clicked a button that says so. */
+  send?: boolean;
 }
 
 interface VoittaExt {
@@ -23,7 +25,7 @@ export function recorderFrameUrl(): string | null {
   return ext()?.recorderFrame ?? null;
 }
 
-/** "show": open the panel at the recorder. "keep": a recording is running and the page was reloaded. */
+/** "show": open the panel at the recorder. "keep": the page was reloaded during a recording, or while getting ready for one. */
 export function recorderAtLaunch(): "show" | "keep" | null {
   return ext()?.openRecorder ?? null;
 }

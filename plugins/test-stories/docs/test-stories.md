@@ -7,6 +7,8 @@ you add a site.
 
 ## Set it up
 
+The [step-by-step guide](../../../docs/10-test-recorder.md) shows this with pictures.
+
 In the panel, open Settings (gear icon) → **Plugins** → **test-stories**:
 
 1. Under **Yours**, add the host of the site you test, for example

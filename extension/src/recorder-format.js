@@ -95,6 +95,29 @@ ${stepsText(rec, steps) || "(none)"}
   return retval;
 }
 
+// Asks the assistant to get the site ready for a test that a person then does.
+// Sent as that person's own message, so it is written as one.
+export function prepareText({ example, expected }) {
+  const retval = `Help me get ready to test this by hand on this site. I do the test myself afterwards.
+
+${example ? `Example: ${example}\n\n` : ""}What should happen:
+
+${expected}
+
+---
+
+First only look, and tell me in a few lines:
+- which page I should start on
+- what has to exist first, such as an account, a listing or a setting, and whether it is there already
+
+Then ask me whether you should do it. Open a page or create something only after I say yes, with made-up data. Don't do any step of the test itself.
+
+Loading another page ends your turn, so do it last and tell me before what is left. This chat comes back on the new page, and I'll write "continue".
+
+When all is ready, tell me to click Start recording. If the recorder is folded away, the red circle at the top opens it.`;
+  return retval;
+}
+
 // The results as a draft for a comment on GitHub. Only what the tester decided
 // and wrote: the other steps can hold text of the page that is not for everyone.
 // `textOf` gives the wording of an example, if it is known.

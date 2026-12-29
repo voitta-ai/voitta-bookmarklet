@@ -12,5 +12,6 @@
 | `06-reports.md` | User scripts, ctx API, HTML output, execution model |
 | `07-workspace.md` | Snapshots, folders, data access |
 | `08-pdf-export.md` | Building PDF files directly with fpdf2 (no HTML→PDF) |
+| `10-test-recorder.md` | Step-by-step guide, with pictures: set up the test recorder and record a first test |
 | `screenshot-friendly.md` | Rules for screenshot-safe HTML |
 | `recipes/README.md` | Recipe index |

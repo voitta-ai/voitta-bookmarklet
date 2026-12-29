@@ -20,7 +20,9 @@
       <input id="example" maxlength="100" placeholder="EI5.2">
       <label for="expected">What should happen (optional)</label>
       <textarea id="expected" rows="3" maxlength="8000" placeholder="Paste the story here. The assistant compares the test with it."></textarea>
-      <div class="row"><button class="deck" type="submit"><span class="rec-icon" aria-hidden="true"></span>Start recording</button></div>
+      <div class="row"><button class="deck" type="submit"><span class="rec-icon" aria-hidden="true"></span>Start recording</button>
+        <button id="prepare" type="button" hidden>Help me get ready</button></div>
+      <p id="prepare-hint" class="hint" hidden>The assistant finds the page to start on and what has to exist first. It asks before it changes anything.</p>
       <div id="earlier" hidden><h2>Earlier recordings of this site</h2><ul id="recordings"></ul></div>
     </form>
 

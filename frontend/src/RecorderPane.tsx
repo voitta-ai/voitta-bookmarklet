@@ -25,7 +25,7 @@ export default function RecorderPane({ theme, visible, onRecording, onAttach }: 
       if (d?.v !== "voitta-recorder") return;
       if (d.t === "height") setHeight(d.height + 1); // its border
       else if (d.t === "state") handlers.current.onRecording(d.recording);
-      else if (d.t === "attach") handlers.current.onAttach({ files: d.files, question: d.question });
+      else if (d.t === "attach") handlers.current.onAttach({ files: d.files, question: d.question, send: d.send === true });
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);

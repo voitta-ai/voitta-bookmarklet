@@ -14,6 +14,7 @@ import {
 } from "@chainlit/react-client";
 import { AGENT_SDK_PROVIDER } from "./lib/settings";
 import { useSettings } from "./lib/useSettings";
+import { rememberChat, selectSdkSession } from "./lib/chatResume";
 
 interface SdkSession {
   session_id: string;
@@ -147,6 +148,12 @@ export default function ThreadPicker({
     return () => clearTimeout(t);
   }, [brainMode, messages, refresh]);
 
+  // Only a chat with something in it is worth coming back to.
+  const shownId = brainMode ? activeSdkId : currentThreadId ?? selectedThreadId;
+  useEffect(() => {
+    if (messages.length > 0) rememberChat(shownId ? { brain: brainMode, id: shownId } : null);
+  }, [brainMode, shownId, messages.length > 0]);
+
   // Switch an API-provider thread (Chainlit resume).
   const switchThread = useCallback(
     (threadId: string | null) => {
@@ -164,16 +171,7 @@ export default function ThreadPicker({
     async (sessionId: string | null) => {
       setOpen(false);
       setActiveSdkId(sessionId);
-      try {
-        await fetch(`${backendOrigin}/api/agent_sdk/select`, {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          credentials: "include",
-          body: JSON.stringify(sessionId ? { session_id: sessionId } : { new: true }),
-        });
-      } catch (err) {
-        console.warn("[ThreadPicker] select error", err);
-      }
+      await selectSdkSession(backendOrigin, sessionId);
       onSdkSelect(sessionId); // remount pane + replay transcript (blank if null)
     },
     [backendOrigin, onSdkSelect],
