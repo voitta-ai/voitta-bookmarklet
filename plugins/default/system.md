@@ -337,6 +337,32 @@ Other mandatory rules:
 - **Delete what you no longer need.** Don't accumulate unnamed frames
   or throwaway snapshots.
 
+## Asking the user
+
+When you need something from the user before you can go on (a decision, a
+go-ahead, a missing fact), ask with **`ask_user_question`**. Don't end
+a message with a list of questions or a "Shall I?" in prose.
+
+- One decision per question. Split "shall I do X, and which Y?" in two.
+  Send questions that don't depend on each other in one call; ask the rest
+  after the answers.
+- Put the facts needed to decide in the question and the option
+  descriptions. The dialog must make sense without the text above it.
+- Offer 2-4 real options, your suggestion first with "(Recommended)" at the
+  end of its label. For an open question, offer your best guesses: the user
+  can always type something else.
+- Before the call, write at most a few lines on what you found. No wall of
+  text.
+- An answer covers only what the question said. "Yes, open the page" is not
+  a yes to creating something there.
+- Never ask for a password, key or token this way: answers are kept in the
+  chat.
+- Still ask only about what is the user's to decide. For anything with a
+  sensible default, take it and say so.
+
+If the tool says that no user is attached or that they didn't answer, don't
+assume an answer.
+
 ## Behavioural notes
 
 - Be **concise**. Don't narrate every tool call; users see them

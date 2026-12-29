@@ -8,7 +8,8 @@
 //
 // UI contract mirrors real Claude Code:
 //  - 1–4 questions → tab chips by `header` (✓ once answered); single question
-//    renders without the tab row.
+//    renders without the tab row. With several, the last step lists all the
+//    answers to change or confirm; only that step submits.
 //  - 2–4 options; radio rows for single-select, checkboxes for multiSelect.
 //  - "(Recommended)" suffix on a label renders as a badge, not literal text.
 //  - "Other…" expands a free-text input; the typed text IS the answer value
@@ -75,6 +76,8 @@ export default function QuestionCard({ ask, questions }: Props) {
   const qs = useMemo(() => questions.filter((q) => q && q.question), [questions]);
   if (qs.length === 0) return null;
 
+  // One step past the last question is the review.
+  const reviewing = qs.length > 1 && tab >= qs.length;
   const active = Math.min(tab, qs.length - 1);
   const q = qs[active];
   const st = states[active] ?? freshState();
@@ -98,10 +101,21 @@ export default function QuestionCard({ ask, questions }: Props) {
       return;
     }
     patch(active, { selected: [label], otherOn: false, focus: optIdx });
+    if (qs.length > 1) next();
+  }
+
+  // On to the next open question, or to the review when there is none.
+  function next() {
     const nextIdx = qs.findIndex(
       (qq, i) => i !== active && !isAnswered(qq, states[i] ?? freshState()),
     );
-    if (nextIdx >= 0) setTab(nextIdx);
+    setTab(nextIdx >= 0 ? nextIdx : qs.length);
+  }
+
+  function answerText(i: number): string {
+    const s = states[i] ?? freshState();
+    const typed = s.otherOn ? s.other.trim() : "";
+    return [...s.selected.map((l) => splitRecommended(l).text), ...(typed ? [typed] : [])].join(", ");
   }
 
   function toggleOther() {
@@ -161,8 +175,8 @@ export default function QuestionCard({ ask, questions }: Props) {
                 key={i}
                 type="button"
                 role="tab"
-                aria-selected={i === active}
-                className={`qcard-tab${i === active ? " is-active" : ""}${done ? " is-done" : ""}`}
+                aria-selected={!reviewing && i === active}
+                className={`qcard-tab${!reviewing && i === active ? " is-active" : ""}${done ? " is-done" : ""}`}
                 onClick={() => setTab(i)}
               >
                 {done ? "✓ " : ""}
@@ -173,6 +187,23 @@ export default function QuestionCard({ ask, questions }: Props) {
         </div>
       )}
 
+      {reviewing ? (
+        <>
+          <div className="qcard-question">Check your answers</div>
+          <div className="qcard-options">
+            {qs.map((qq, i) => (
+              <button key={i} type="button" className="qcard-option qcard-review" title="Change" onClick={() => setTab(i)}>
+                <span className="qcard-opt-text">
+                  <span className="qcard-opt-desc">{qq.question}</span>
+                  <span className="qcard-opt-label">{answerText(i)}</span>
+                </span>
+                <span className="qcard-change">Change</span>
+              </button>
+            ))}
+          </div>
+        </>
+      ) : (
+      <>
       <div className="qcard-question">{q.question}</div>
 
       <div className={`qcard-body${hasPreviews ? " has-preview" : ""}`}>
@@ -229,7 +260,9 @@ export default function QuestionCard({ ask, questions }: Props) {
               autoFocus
               onChange={(e) => patch(active, { other: e.target.value })}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && allAnswered) submit();
+                if (e.key !== "Enter" || !isAnswered(q, st)) return;
+                if (qs.length > 1) next();
+                else submit();
               }}
             />
           )}
@@ -255,6 +288,8 @@ export default function QuestionCard({ ask, questions }: Props) {
           </div>
         )}
       </div>
+      </>
+      )}
 
       <div className="qcard-actions">
         <button type="button" className="qcard-btn" onClick={cancel}>
@@ -263,12 +298,10 @@ export default function QuestionCard({ ask, questions }: Props) {
         <button
           type="button"
           className="qcard-btn qcard-submit"
-          disabled={!allAnswered}
-          onClick={submit}
+          disabled={reviewing || qs.length === 1 ? !allAnswered : !isAnswered(q, st)}
+          onClick={reviewing || qs.length === 1 ? submit : next}
         >
-          {qs.length > 1
-            ? `Submit (${qs.filter((qq, i) => isAnswered(qq, states[i] ?? freshState())).length}/${qs.length})`
-            : "Submit"}
+          {reviewing || qs.length === 1 ? "Submit" : "Next"}
         </button>
       </div>
       <div className="qcard-hint">…or just type a reply below</div>
