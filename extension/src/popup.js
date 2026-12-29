@@ -8,9 +8,9 @@ $("options").onclick = (e) => { e.preventDefault(); chrome.runtime.openOptionsPa
 
 $("record").onclick = async (e) => {
   e.preventDefault();
-  const { recording } = await chrome.storage.session.get("recording");
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  await chrome.tabs.create({ url: `recorder.html?${recording ? `id=${recording.id}` : `tab=${tab.id}`}` });
+  await chrome.runtime.sendMessage({ t: "rec-open", tabId: tab.id });
+  window.close();
 };
 
 async function launch(tabId) {

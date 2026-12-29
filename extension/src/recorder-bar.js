@@ -1,6 +1,8 @@
 // Runs in the recorded page (isolated world): notes what the person does and
 // shows the small recording bar. What they type into the page is never read:
-// a field is named by its label only. See README.md, "Recording a test".
+// a field is named by its label only. When the recording is driven from the
+// assistant's panel, the bar has only its dot and Stop: notes are written in the
+// panel. See README.md, "Recording a test".
 (async () => {
   if (window !== top || globalThis.__voittaRecorderBar) return;
   globalThis.__voittaRecorderBar = true;
@@ -32,16 +34,28 @@
 
   // ── pictures ───────────────────────────────────────────────────────────
 
+  // The assistant's own drawer and report pane, as rectangles. Its shadow root is
+  // closed to the page, not to this script.
+  function assistant() {
+    const widget = document.getElementById("voitta-bookmarklet-host");
+    const inside = widget && chrome.dom.openOrClosedShadowRoot(widget);
+    const retval = inside ? [...inside.querySelectorAll(".drawer, .report-pane")].map((el) => el.getBoundingClientRect()) : [];
+    return retval;
+  }
+
   const NOT_TYPED = new Set(["button", "submit", "reset", "checkbox", "radio", "range", "color", "image", "hidden"]);
   function masks() {
     const out = [];
-    for (const el of document.querySelectorAll("input, textarea, [contenteditable]:not([contenteditable=false]), iframe, embed, object")) {
-      if (el instanceof HTMLInputElement && NOT_TYPED.has(el.type)) continue;
-      if ("value" in el && el.tagName !== "OBJECT" && !el.value) continue;
-      const r = el.getBoundingClientRect();
+    const add = (r) => {
       if (r.width && r.height && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth) {
         out.push([r.x, r.y, r.width, r.height]);
       }
+    };
+    assistant().forEach(add);
+    for (const el of document.querySelectorAll("input, textarea, [contenteditable]:not([contenteditable=false]), iframe, embed, object")) {
+      if (el instanceof HTMLInputElement && NOT_TYPED.has(el.type)) continue;
+      if ("value" in el && el.tagName !== "OBJECT" && !el.value) continue;
+      add(el.getBoundingClientRect());
     }
     return out;
   }
@@ -99,7 +113,8 @@
                    display: flex; gap: 6px; align-items: center; width: max-content; }
       form { margin-bottom: 6px; flex-direction: column; align-items: stretch; width: 260px; }
       form[hidden] { display: none; }
-      #dot { width: 12px; height: 12px; border-radius: 3px; background: #ef4444; }
+      #dot { width: 12px; height: 12px; border-radius: 50%; background: #ef4444; }
+      #stop::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 6px; background: currentColor; }
       .row { display: flex; gap: 6px; justify-content: flex-end; }
       button { font: inherit; color: inherit; background: #1e293b; border: 1px solid #475569; border-radius: 6px;
                padding: 3px 9px; cursor: pointer; }
@@ -124,6 +139,7 @@
   $("ask").onclick = () => chrome.runtime.sendMessage({ t: "rec-ask" });
   $("stop").onclick = () => chrome.runtime.sendMessage({ t: "rec-stop" });
   form.onsubmit = (e) => e.preventDefault();
+  if (hello.panel) { $("write").remove(); $("ask").remove(); }
   for (const b of form.querySelectorAll("[data-kind]")) {
     b.onclick = () => {
       const text = $("note").value.trim();
@@ -135,10 +151,29 @@
     };
   }
   // Typing in the bar must not reach the page's own shortcuts.
-  for (const t of ["keydown", "keyup", "keypress", "input", "change", "pointerdown", "mousedown", "click"]) {
+  for (const t of ["input", "change", "click"]) {
     host.addEventListener(t, (e) => e.stopPropagation());
   }
-  const show = () => { if (running && !host.isConnected) document.documentElement.append(host); };
+  // Nor may the page swallow it: many sites listen on the document before the
+  // event gets here. Nothing in the bar listens for these, so stop them early.
+  for (const t of ["keydown", "keyup", "keypress", "beforeinput", "paste", "copy", "cut", "pointerdown", "mousedown", "mouseup", "focusin"]) {
+    addEventListener(t, (e) => { if (e.target === host) e.stopImmediatePropagation(); }, true);
+  }
+  // A dialog that keeps the focus to itself takes it back when it sees where it
+  // went. It gets the event without that, as when the whole window loses focus.
+  addEventListener("focusout", (e) => {
+    if (!e.isTrusted || e.relatedTarget !== host) return;
+    e.stopImmediatePropagation();
+    e.target.dispatchEvent(new FocusEvent("focusout", { bubbles: true, composed: true }));
+  }, true);
+  const show = () => {
+    if (!running) return;
+    if (!host.isConnected) document.documentElement.append(host);
+    // Keep clear of the assistant when it is on the left.
+    const covered = assistant().some((r) => r.width && r.left <= 12 && r.right > 12 && r.right < innerWidth - 200);
+    host.style.left = covered ? "auto" : "12px";
+    host.style.right = covered ? "12px" : "auto";
+  };
 
   // ── what the person does ───────────────────────────────────────────────
 
@@ -191,7 +226,12 @@
     if (now !== address.split("#")[0]) { address = location.href; opened(); }
   }, 400);
 
-  chrome.runtime.onMessage.addListener((msg) => {
+  chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+    if (msg?.t === "rec-note" && running) {
+      example = msg.example;
+      step(msg.kind, msg.text).then(() => reply({ ok: true }));
+      return true;
+    }
     if (msg?.t !== "rec-stopped") return;
     running = false;
     host.remove();

@@ -1,0 +1,36 @@
+:root { --bg: #fff; --fg: #1e293b; --soft: #f1f5f9; --line: #cbd5e1; --accent: #2563eb; --bad: #b91c1c; --good: #15803d; }
+:root[data-theme="dark"] { --bg: #0b1220; --fg: #cbd5e1; --soft: #1e293b; --line: #334155; --accent: #3b82f6; --bad: #fca5a5; --good: #86efac; }
+body { margin: 0; font: 13px/1.45 -apple-system, system-ui, sans-serif; background: var(--bg); color: var(--fg); }
+main { padding: 10px 14px; }
+[hidden] { display: none !important; }
+p { margin: 4px 0; }
+#status:empty { display: none; }
+h2 { font-size: 13px; margin: 14px 0 4px; }
+label { display: block; margin: 8px 0 3px; }
+input, textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 5px 7px; border-radius: 6px;
+                  border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
+input[type="checkbox"] { width: auto; margin: 0 5px 0 0; }
+textarea { resize: vertical; }
+button { font: inherit; padding: 4px 11px; border-radius: 6px; cursor: pointer;
+         border: 1px solid var(--line); background: var(--soft); color: var(--fg); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button:disabled { opacity: .5; cursor: default; }
+button.link { border: 0; background: none; color: var(--accent); padding: 0 8px 0 0; }
+.row { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+.hint { opacity: .75; font-size: 12px; }
+#dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--line); margin-right: 6px; }
+#dot.on { background: #ef4444; }
+details { margin: 8px 0; }
+summary { cursor: pointer; }
+ul, ol { padding-left: 24px; margin: 6px 0; }
+#steps li { margin: 6px 0; overflow-wrap: anywhere; }
+#steps img { display: block; max-width: 100%; border: 1px solid var(--line); border-radius: 6px; margin: 4px 0; }
+.tools { font-size: 12px; display: flex; align-items: center; flex-wrap: wrap; }
+.tools label { display: flex; align-items: center; margin: 0 10px 0 0; }
+.failed, .error { color: var(--bad); }
+.passed { color: var(--good); }
+/* As on a tape recorder: a red circle records, a square stops. */
+.deck { font-weight: 600; }
+.rec-icon, .stop-icon { display: inline-block; width: 11px; height: 11px; margin-right: 7px; vertical-align: -1px; }
+.rec-icon { border-radius: 50%; background: #ef4444; }
+.stop-icon { background: currentColor; }

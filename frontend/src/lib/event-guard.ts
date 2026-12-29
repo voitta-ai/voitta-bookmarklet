@@ -131,6 +131,10 @@ function cloneDrag(e: DragEvent): DragEvent {
   return clone;
 }
 
+function cloneFocus(e: FocusEvent): FocusEvent {
+  return new FocusEvent(e.type, { bubbles: true, composed: false });
+}
+
 function clonePlain(e: Event): Event {
   return new Event(e.type, {
     bubbles: true,
@@ -195,6 +199,24 @@ export function installEventGuard(host: HTMLElement, shadow: ShadowRoot): void {
       (e) => guard(e, (x) => cloneDrag(x as DragEvent), pointTarget),
       true,
     );
+  // Focus: a dialog on the page that keeps the focus to itself (Radix, focus-trap)
+  // takes it back as soon as it sees it land here, and then nothing can be typed.
+  // The page doesn't learn that it did: not from focusin, and focusout reaches it
+  // without a destination, as when the whole window loses focus.
+  window.addEventListener(
+    "focusin",
+    (e) => guard(e, (x) => cloneFocus(x as FocusEvent), focusTarget),
+    true,
+  );
+  window.addEventListener(
+    "focusout",
+    (e) => {
+      if (!e.isTrusted || e.relatedTarget !== host || e.target === host) return;
+      e.stopImmediatePropagation();
+      e.target?.dispatchEvent(new FocusEvent("focusout", { bubbles: true, composed: true }));
+    },
+    true,
+  );
   for (const t of [...PLAIN_TYPES])
     window.addEventListener(t, (e) => guard(e, clonePlain, pointTarget), true);
 }

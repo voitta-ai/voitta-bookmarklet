@@ -1,6 +1,7 @@
 // Test recordings, kept in this browser's IndexedDB. The service worker, the
-// offscreen page and the recorder page share it. Nothing here leaves the
-// computer: only the recorder page sends anything, after showing it.
+// offscreen page and the recorder page share it; the recorder in the assistant's
+// panel asks the service worker. Nothing here leaves the computer by itself: a
+// person sends it, from the recorder page or in the assistant's chat.
 
 let opening = null;
 
@@ -71,6 +72,11 @@ export async function deleteRecording(id) {
 
 export async function addStep(step) {
   const retval = await run(["steps"], "readwrite", (tx) => tx.objectStore("steps").add(step));
+  return retval;
+}
+
+export async function getStep(key) {
+  const retval = await run(["steps"], "readonly", (tx) => tx.objectStore("steps").get(key));
   return retval;
 }
 

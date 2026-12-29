@@ -6,25 +6,17 @@ import { askClaude } from "./recorder-ai.js";
 import {
   deleteRecording, deleteStep, getRecording, listRecordings, listSteps, patchRecording, patchStep,
 } from "./recorder-db.js";
-import { zip } from "./recorder-zip.js";
+import { MAX_PICTURES, PRESELECTED, downloadReport, make, stepLine, stepsText } from "./recorder-format.js";
 
 const $ = (id) => document.getElementById(id);
 const status = (text) => { $("status").textContent = text; };
 const query = new URLSearchParams(location.search);
-const MAX_PICTURES = 8;
-const PRESELECTED = 3;
 const HISTORY = 6; // earlier questions sent along with a new one
 
 let rec = null;
 let steps = [];
 const picked = new Set(); // step keys whose picture goes to the AI
 let pickedByHand = false;
-
-function make(tag, props = {}, ...children) {
-  const retval = Object.assign(document.createElement(tag), props);
-  retval.append(...children);
-  return retval;
-}
 
 const urls = new Map();
 function pictureUrl(step) {
@@ -67,24 +59,6 @@ async function showNew(tabId) {
 
 // ── one recording ────────────────────────────────────────────────────────
 
-const RESULT = { passed: "PASSED", failed: "FAILED", note: "Note" };
-
-function stepLine(step) {
-  const result = RESULT[step.kind];
-  const what = result ? `${result}${step.example ? ` ${step.example}` : ""}${step.text ? `: ${step.text}` : ""}` : step.text;
-  const retval = step.kind === "open" || !step.path ? what : `${what} (on ${step.path})`;
-  return retval;
-}
-
-function stepsText() {
-  const retval = steps.map((s, i) => {
-    const t = Math.round((s.at - rec.started) / 1000);
-    const line = `${i + 1}. [${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}] ${stepLine(s)}`;
-    return line;
-  }).join("\n");
-  return retval;
-}
-
 function renderSent() {
   const withShot = steps.filter((s) => s.shot);
   if (!pickedByHand) {
@@ -93,7 +67,7 @@ function renderSent() {
   }
   const expected = $("rec-expected").value.trim();
   const earlier = rec.chat.slice(-HISTORY).map((c) => `Q: ${c.question}\nA: ${c.answer}`).join("\n");
-  $("sent-text").textContent = `What should happen:\n${expected || "(nothing written)"}\n\nSteps:\n${stepsText()}`
+  $("sent-text").textContent = `What should happen:\n${expected || "(nothing written)"}\n\nSteps:\n${stepsText(rec, steps)}`
     + (earlier ? `\n\nEarlier questions and answers:\n${earlier}` : "");
   $("sent-summary").textContent = `What will be sent: your question, ${steps.length} steps and ${picked.size} pictures. Open to check or change.`;
   $("sent-pictures").replaceChildren(...withShot.map((s) => {
@@ -151,7 +125,7 @@ async function ask(question) {
   const pictures = steps.filter((s) => s.shot && picked.has(s.key))
     .map((s) => ({ step: steps.indexOf(s) + 1, blob: s.shot }));
   const retval = await askClaude({
-    question, pictures, expected: $("rec-expected").value.trim(), steps: stepsText(), history: rec.chat.slice(-HISTORY),
+    question, pictures, expected: $("rec-expected").value.trim(), steps: stepsText(rec, steps), history: rec.chat.slice(-HISTORY),
   });
   return retval;
 }
@@ -164,7 +138,7 @@ async function showRecording(id) {
   $("rec-expected").oninput = async () => { renderSent(); await patchRecording(id, { expected: $("rec-expected").value }); };
   $("refresh").onclick = load;
   $("stop").onclick = async () => { await chrome.runtime.sendMessage({ t: "rec-end" }); await load(); };
-  $("download").onclick = download;
+  $("download").onclick = () => downloadReport(rec, steps);
   $("delete").onclick = async () => {
     if ($("delete").dataset.sure !== "yes") {
       $("delete").dataset.sure = "yes";
@@ -197,40 +171,6 @@ async function showRecording(id) {
     }
   };
   await load();
-}
-
-// ── download ─────────────────────────────────────────────────────────────
-
-async function download() {
-  const doc = document.implementation.createHTMLDocument(`Test recording ${rec.example}`);
-  doc.head.append(make("style", { textContent: "body{font:15px/1.5 system-ui,sans-serif;max-width:900px;margin:24px auto;padding:0 16px}img{max-width:100%;border:1px solid #ccc}pre{white-space:pre-wrap}" }));
-  const list = make("ol");
-  const files = [];
-  steps.forEach((s, i) => {
-    const li = make("li", {}, make("p", { textContent: `${new Date(s.at).toLocaleTimeString()} ${stepLine(s)}` }));
-    if (s.shot) {
-      const name = `pictures/step-${String(i + 1).padStart(3, "0")}.jpg`;
-      files.push({ name, blob: s.shot });
-      const img = make("img", { alt: "" });
-      img.setAttribute("src", name);
-      li.append(img);
-    }
-    list.append(li);
-  });
-  doc.body.append(
-    make("h1", { textContent: `Test recording ${rec.example}` }),
-    make("p", { textContent: `${rec.origin}, ${new Date(rec.started).toLocaleString()}` }),
-    make("h2", { textContent: "What should happen" }), make("pre", { textContent: rec.expected || "(nothing written)" }),
-    make("h2", { textContent: "Steps" }), list,
-  );
-  if (rec.chat.length) doc.body.append(make("h2", { textContent: "Questions to the AI" }));
-  for (const c of rec.chat) doc.body.append(make("h3", { textContent: c.question }), make("pre", { textContent: c.answer }));
-  const html = new Blob([`<!doctype html><meta charset="utf-8">${doc.documentElement.outerHTML}`], { type: "text/html" });
-  const blob = await zip([{ name: "report.html", blob: html }, ...files]);
-  const name = `test-${rec.example || "recording"}-${new Date(rec.started).toISOString().slice(0, 16)}`.replace(/[^\w.-]+/g, "-");
-  const url = URL.createObjectURL(blob);
-  make("a", { href: url, download: `${name}.zip` }).click();
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 // ── all recordings ───────────────────────────────────────────────────────

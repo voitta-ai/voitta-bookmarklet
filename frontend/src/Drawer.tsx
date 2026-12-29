@@ -19,8 +19,10 @@ import CallFnRouter from "./lib/CallFnRouter";
 import ReportPane from "./report/ReportPane";
 import ThreadPicker from "./ThreadPicker";
 import ProjectChip from "./ProjectChip";
+import RecorderPane from "./RecorderPane";
 import { PROVIDERS } from "./settings/GlobalSettings";
 import { fetchModels, getCachedModels } from "./lib/models";
+import { RECORDER_OPEN_EVENT, recorderAtLaunch, recorderFrameUrl, type RecorderDraft } from "./lib/recorder";
 import { activeTabState, reportCollapsedState, workspaceTabOpenState } from "./report/state";
 
 type View = "chat" | "settings";
@@ -207,6 +209,7 @@ export default function Drawer({ backendOrigin }: Props) {
   const { clear } = useChatInteract();
 
   const [open, setOpen] = useState<boolean>(() => {
+    if (recorderAtLaunch() === "show") return true;
     try {
       return sessionStorage.getItem(STORE_OPEN) !== "0";
     } catch {
@@ -220,7 +223,7 @@ export default function Drawer({ backendOrigin }: Props) {
   const currentHasKey = isBrain
     ? settings.agent_sdk.available
     : Boolean(settings.has_api_keys[settings.provider]);
-  const [view, setView] = useState<View>(currentHasKey ? "chat" : "settings");
+  const [view, setView] = useState<View>(currentHasKey || recorderAtLaunch() ? "chat" : "settings");
   // Which settings tab to open on (the alarm clock deep-links to Routines);
   // `n` re-keys SettingsView so a repeat deep-link re-applies.
   const [settingsTarget, setSettingsTarget] = useState<{
@@ -228,6 +231,26 @@ export default function Drawer({ backendOrigin }: Props) {
     routine?: { id: string | null; createNew: boolean };
     n: number;
   }>({ n: 0 });
+
+  // Test recorder (Chrome extension only). Once opened it stays mounted, hidden
+  // or not, so that a half-written note survives.
+  const [recorderShown, setRecorderShown] = useState(() => recorderAtLaunch() !== null);
+  const [recorderMounted, setRecorderMounted] = useState(recorderShown);
+  const [recording, setRecording] = useState(false);
+  const [draft, setDraft] = useState<RecorderDraft | null>(null);
+  useEffect(() => {
+    if (recorderShown) setRecorderMounted(true);
+  }, [recorderShown]);
+  useEffect(() => {
+    if (!recorderFrameUrl()) return;
+    const show = () => {
+      setOpen(true);
+      setView("chat");
+      setRecorderShown(true);
+    };
+    window.addEventListener(RECORDER_OPEN_EVENT, show);
+    return () => window.removeEventListener(RECORDER_OPEN_EVENT, show);
+  }, []);
 
   // Effective light/dark. Recomputed when the persisted theme changes, and —
   // while in "auto" — kept in sync with the OS scheme via a matchMedia listener
@@ -460,6 +483,18 @@ export default function Drawer({ backendOrigin }: Props) {
                   window.dispatchEvent(new Event("voitta-project-switched"));
                 }}
               />
+              {recorderFrameUrl() && (
+                <button
+                  className={`hbtn recorder-toggle${recorderShown ? " active" : ""}${recording ? " is-recording" : ""}`}
+                  type="button"
+                  title={recording ? "Recording: show or hide the recorder" : "Record a test"}
+                  aria-label="Test recorder"
+                  aria-pressed={recorderShown}
+                  onClick={() => setRecorderShown((s) => !s)}
+                >
+                  <span className="recorder-dot" aria-hidden="true" />
+                </button>
+              )}
               <button
                 className="hbtn"
                 type="button"
@@ -530,6 +565,18 @@ export default function Drawer({ backendOrigin }: Props) {
             view, not just the chat — a logout must be seen from Settings too. */}
         <NoticeStack />
 
+        {recorderMounted && recorderFrameUrl() && (
+          <RecorderPane
+            theme={effectiveTheme}
+            visible={recorderShown && view === "chat"}
+            onRecording={setRecording}
+            onAttach={(d) => {
+              setDraft(d);
+              setRecorderShown(false); // make room for the answer
+            }}
+          />
+        )}
+
         {/* Key forces a clean remount on thread switches or new-conversation. */}
         <div className="chat-wrap" style={view !== "chat" ? { display: "none" } : undefined}>
           <ChatPane
@@ -538,6 +585,8 @@ export default function Drawer({ backendOrigin }: Props) {
             hasApiKey={currentHasKey}
             threadId={selectedThreadId}
             sdkResumeSessionId={sdkResumeId}
+            draft={draft}
+            onDraftTaken={() => setDraft(null)}
           />
         </div>
         {view === "settings" && (

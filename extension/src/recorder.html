@@ -17,13 +17,13 @@
     <input id="example" maxlength="100" placeholder="EI5.2">
     <label for="expected">What should happen</label>
     <textarea id="expected" rows="5" maxlength="8000" placeholder="Paste the story or example here. The AI compares the test with it."></textarea>
-    <div class="row"><button class="primary" type="submit">Start recording</button></div>
+    <div class="row"><button class="deck" type="submit"><span class="rec-icon" aria-hidden="true"></span>Start recording</button></div>
   </form>
 
   <section id="view" hidden>
     <p><strong id="rec-title"></strong> <span id="rec-when"></span></p>
     <div class="row">
-      <button id="stop" type="button" hidden>Stop recording</button>
+      <button id="stop" class="deck" type="button" hidden><span class="stop-icon" aria-hidden="true"></span>Stop recording</button>
       <button id="refresh" type="button">Refresh</button>
       <button id="download" type="button">Download</button>
       <button id="delete" type="button">Delete recording</button>

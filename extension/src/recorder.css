@@ -22,3 +22,8 @@ img { max-width: 100%; border-radius: 6px; border: 1px solid #334155; display: b
 #steps button { padding: 3px 10px; font-weight: 400; }
 .failed, .error { color: #fca5a5; }
 .passed { color: #86efac; }
+/* As on a tape recorder: a red circle records, a square stops. */
+.deck { font-weight: 600; }
+.rec-icon, .stop-icon { display: inline-block; width: 11px; height: 11px; margin-right: 7px; vertical-align: -1px; }
+.rec-icon { border-radius: 50%; background: #ef4444; }
+.stop-icon { background: currentColor; }
