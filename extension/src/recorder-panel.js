@@ -5,11 +5,11 @@
 // A framed extension page gets its own, per-site copy of IndexedDB, so
 // recordings are read and changed through the service worker. Any site can
 // frame this page. It therefore only shows recordings of the site that embeds
-// it, takes no messages from that page, and hands over a recording only when
-// the person clicks "Ask in chat".
+// it, takes no messages from that page, and hands something over only when the
+// person clicks "Ask in chat" or "Help me get ready".
 
 import { b64ToBuf } from "./config.js";
-import { MAX_PICTURES, PRESELECTED, chatFile, commentText, downloadReport, make, stepLine } from "./recorder-format.js";
+import { MAX_PICTURES, PRESELECTED, chatFile, commentText, downloadReport, make, prepareText, stepLine } from "./recorder-format.js";
 
 const $ = (id) => document.getElementById(id);
 const status = (text) => { $("status").textContent = text; };
@@ -68,6 +68,7 @@ async function loadStories() {
     }));
   }
   if (rec) $("note-story").value = storyOf(rec.example) ? rec.example : "";
+  else if (storyOf($("example").value)) $("story").value = $("example").value;
   render();
 }
 
@@ -84,6 +85,7 @@ $("story").onchange = () => {
   $("example").value = $("story").value;
   $("expected").value = withStory($("expected").value, story);
   filled = story.expected;
+  render();
 };
 
 $("note-story").onchange = () => {
@@ -194,6 +196,7 @@ function render() {
   const live = Boolean(rec && !rec.ended);
   $("new").hidden = Boolean(rec);
   $("view").hidden = !rec;
+  for (const id of ["prepare", "prepare-hint"]) $(id).hidden = !$("expected").value.trim();
   if (rec) {
     $("dot").className = live ? "on" : "";
     $("title").textContent = live ? "Recording" : "Recording stopped";
@@ -230,6 +233,11 @@ function show(r) {
       $("note-example").value = rec.example;
     }
   }
+  if (r.prep && !$("example").value && !$("expected").value) {
+    $("example").value = r.prep.example;
+    $("expected").value = r.prep.expected;
+    if (storyOf(r.prep.example)) $("story").value = r.prep.example;
+  }
   $("earlier").hidden = !r.earlier.length;
   $("recordings").replaceChildren(...r.earlier.map((e) => {
     const open = make("button", {
@@ -261,18 +269,31 @@ async function act(work) {
 
 // ── what the person does ─────────────────────────────────────────────────
 
+// Asked for this one site, so that the panel and a recording carry on when a page
+// reloads. It has to come first: Chrome wants it right after the click.
+function askAccess() {
+  const u = new URL(site);
+  const retval = chrome.permissions.request({ origins: [`${u.protocol}//${u.hostname}/*`] });
+  return retval;
+}
+
+const formValues = () => ({ example: $("example").value.trim(), expected: $("expected").value.trim() });
+
 $("new").onsubmit = async (e) => {
   e.preventDefault();
   await act(async () => {
-    const u = new URL(site);
-    // Asked for this one site, so that the recording carries on when a page
-    // reloads. It has to come first: Chrome wants it right after the click.
-    const granted = await chrome.permissions.request({ origins: [`${u.protocol}//${u.hostname}/*`] });
-    if (!granted) throw new Error("Chrome did not get permission to read this site, so nothing is recorded.");
-    await call("start", { example: $("example").value.trim(), expected: $("expected").value.trim() });
+    if (!await askAccess()) throw new Error("Chrome did not get permission to read this site, so nothing is recorded.");
+    await call("start", formValues());
     shownId = null;
   });
 };
+
+$("expected").oninput = render;
+$("prepare").onclick = () => act(async () => {
+  if (!await askAccess()) throw new Error("Chrome did not get permission to read this site, so the assistant could not come back after a page load.");
+  await call("prepare", formValues());
+  toWidget({ t: "attach", files: [], question: prepareText(formValues()), send: true });
+});
 
 for (const b of document.querySelectorAll("[data-kind]")) {
   b.onclick = () => {

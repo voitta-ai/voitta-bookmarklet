@@ -39,6 +39,13 @@ async function setActive(recording) {
   await chrome.action.setBadgeText({ text: recording ? "REC" : "" });
 }
 
+// What someone is getting ready to test: { tabId, origin, example, expected }.
+// The assistant may load other pages for it, and the panel comes back with it.
+async function getPrep() {
+  const { prep } = await chrome.storage.session.get("prep");
+  return prep || null;
+}
+
 function sitePattern(origin) {
   const u = new URL(origin);
   const retval = `${u.protocol}//${u.hostname}/*`;
@@ -110,6 +117,7 @@ async function start({ tabId, origin, title, example, expected, panel = false })
   const id = crypto.randomUUID();
   await addRecording({ id, origin, title, example, expected, started: Date.now(), ended: null, chat: [] });
   await setActive({ id, tabId, origin, outside: false, panel });
+  await chrome.storage.session.remove("prep");
   try {
     const matches = [sitePattern(origin)];
     await chrome.scripting.unregisterContentScripts({ ids: SCRIPT_IDS }).catch(() => {});
@@ -173,7 +181,9 @@ const PANEL_OPS = {
     const all = (await listRecordings()).filter((r) => r.origin === site);
     const rec = all.find((r) => r.id === (id || (mine && active.id))) || null;
     const steps = rec ? await listSteps(rec.id) : [];
+    const prep = await getPrep();
     return {
+      prep: prep?.tabId === tabId && prep.origin === site ? { example: prep.example, expected: prep.expected } : null,
       rec, steps: steps.map(({ shot, ...s }) => ({ ...s, hasShot: Boolean(shot) })),
       earlier: all.filter((r) => r.ended).slice(0, 10).map(({ id: i, started, example }) => ({ id: i, started, example })),
     };
@@ -181,6 +191,10 @@ const PANEL_OPS = {
   async start({ site, example, expected }, tabId) {
     const tab = await chrome.tabs.get(tabId);
     return { id: await start({ tabId, origin: site, title: tab.title || site, example, expected, panel: true }) };
+  },
+  async prepare({ site, example, expected }, tabId) {
+    if (await getActive()) throw new Error("A recording is already running. Stop it first.");
+    await chrome.storage.session.set({ prep: { tabId, origin: site, example, expected } });
   },
   async stop({ site }, tabId) {
     const active = await getActive();
@@ -265,13 +279,15 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   return true;
 });
 
-// A page load takes the assistant away; bring it back while it is recording.
+// A page load takes the assistant away; bring it back while it is recording, or
+// getting things ready for a recording.
 chrome.tabs.onUpdated.addListener(async (tabId, info) => {
   if (info.status !== "complete") return;
   const active = await getActive();
-  if (!active?.panel || active.tabId !== tabId) return;
+  const mine = [active?.panel && active, await getPrep()].find((x) => x && x.tabId === tabId);
+  if (!mine) return;
   const tab = await chrome.tabs.get(tabId);
-  if (originOf(tab.url) !== active.origin) return;
+  if (originOf(tab.url) !== mine.origin) return;
   await launch(tabId, { recorder: "keep" }).catch((err) => console.warn("[voitta] could not reopen the panel", err));
 });
 
@@ -288,6 +304,7 @@ chrome.tabs.onUpdated.addListener(async (tabId, info) => {
 });
 
 chrome.tabs.onRemoved.addListener(async (tabId) => {
+  if ((await getPrep())?.tabId === tabId) await chrome.storage.session.remove("prep");
   const active = await getActive();
   if (active?.tabId !== tabId) return;
   await openRecorder(`id=${await stop()}`);

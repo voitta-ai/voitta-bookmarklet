@@ -93,8 +93,8 @@ runs, in one of two ways:
    page.
 
 The extension can also record a manual test of a site, with steps and pictures,
-with the red circle in the panel's header, and ask the assistant about it: see
-[Recording a test](extension/README.md#recording-a-test).
+with the red circle in the panel's header, and ask the assistant about it. The
+[step-by-step guide](docs/10-test-recorder.md) has pictures and all the settings.
 
 The extension talks to `http://127.0.0.1:12359`, the plain-HTTP port that the
 Docker quick start and `./start.sh` serve. To use another address, right-click
@@ -116,7 +116,8 @@ If your project keeps numbered stories in a GitHub repository, the recorder can
 offer them in a list and fill in what should happen. In the panel's Settings,
 open **Plugins**, click **test-stories**, add your site's host under **Yours**,
 and enter the repository, branch and folder. Without this,
-the recorder has no list.
+the recorder has no list. The [guide](docs/10-test-recorder.md#3-connect-your-stories-optional)
+shows it with pictures.
 
 A private repository needs a GitHub token. On GitHub, open **Settings →
 Developer settings → Personal access tokens → Fine-grained tokens → Generate new

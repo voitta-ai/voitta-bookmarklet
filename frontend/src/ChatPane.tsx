@@ -297,8 +297,12 @@ export default function ChatPane({
   const [suggestion, setSuggestion] = useState<{ text: string } | null>(null);
   useEffect(() => {
     if (!draft) return;
-    void onAttach(draft.files);
-    setSuggestion({ text: draft.question });
+    // Not into a running turn, a pending question or a message being written.
+    if (draft.send && hasApiKey && session?.socket?.connected && !chatBusy && !attachments.length) void onSend(draft.question);
+    else {
+      void onAttach(draft.files);
+      setSuggestion({ text: draft.question });
+    }
     onDraftTaken?.();
   }, [draft, onDraftTaken]);
 

@@ -22,6 +22,7 @@ import ProjectChip from "./ProjectChip";
 import RecorderPane from "./RecorderPane";
 import { PROVIDERS } from "./settings/GlobalSettings";
 import { fetchModels, getCachedModels } from "./lib/models";
+import { recallChat, rememberChat, selectSdkSession } from "./lib/chatResume";
 import { RECORDER_OPEN_EVENT, recorderAtLaunch, recorderFrameUrl, type RecorderDraft } from "./lib/recorder";
 import { activeTabState, reportCollapsedState, workspaceTabOpenState } from "./report/state";
 
@@ -207,6 +208,44 @@ export default function Drawer({ backendOrigin }: Props) {
   const [sdkResumeId, setSdkResumeId] = useState<string | null>(null);
   const setThreadIdToResume = useSetRecoilState(threadIdToResumeState);
   const { clear } = useChatInteract();
+
+  function showThread(id: string | null) {
+    if (id === null) rememberChat(null);
+    // Set idToResume BEFORE key changes so ChatPane mounts with correct atom value.
+    if (id === null) { clear(); setThreadIdToResume(undefined); setNewConvKey((k) => k + 1); }
+    else { setThreadIdToResume(id as any); }
+    setSelectedThreadId(id);
+  }
+
+  function showSdkSession(sessionId: string | null) {
+    if (sessionId === null) rememberChat(null);
+    // SDK session pick: reset to a clean Chainlit pane and let ChatPane
+    // replay the transcript. clear() wipes the current messages so the
+    // old conversation doesn't flash before the fetch resolves; the key
+    // bump forces a fresh mount (and socket) for the resumed session.
+    clear();
+    setThreadIdToResume(undefined);
+    setSelectedThreadId(null);
+    setSdkResumeId(sessionId);
+    setNewConvKey((k) => k + 1);
+  }
+
+  // The extension brought the panel back after a page load: go on with the chat
+  // that was open, the same way as picking it from the list.
+  useEffect(() => {
+    const chat = recallChat();
+    if (recorderAtLaunch() !== "keep") {
+      rememberChat(null);
+      // An earlier return may have armed the backend to resume that session. Left
+      // armed, the first message in this empty pane would go on in it.
+      if (chat?.brain) void selectSdkSession(backendOrigin, null);
+      return;
+    }
+    if (!chat || chat.brain !== (settings.provider === AGENT_SDK_PROVIDER)) return;
+    if (!chat.brain) { showThread(chat.id); return; }
+    selectSdkSession(backendOrigin, chat.id).then(() => showSdkSession(chat.id));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const [open, setOpen] = useState<boolean>(() => {
     if (recorderAtLaunch() === "show") return true;
@@ -424,23 +463,8 @@ export default function Drawer({ backendOrigin }: Props) {
           <ThreadPicker
             backendOrigin={backendOrigin}
             selectedThreadId={selectedThreadId}
-            onThreadSelect={(id) => {
-              // Set idToResume BEFORE key changes so ChatPane mounts with correct atom value.
-              if (id === null) { clear(); setThreadIdToResume(undefined); setNewConvKey((k) => k + 1); }
-              else { setThreadIdToResume(id as any); }
-              setSelectedThreadId(id);
-            }}
-            onSdkSelect={(sessionId) => {
-              // SDK session pick: reset to a clean Chainlit pane and let ChatPane
-              // replay the transcript. clear() wipes the current messages so the
-              // old conversation doesn't flash before the fetch resolves; the key
-              // bump forces a fresh mount (and socket) for the resumed session.
-              clear();
-              setThreadIdToResume(undefined);
-              setSelectedThreadId(null);
-              setSdkResumeId(sessionId);
-              setNewConvKey((k) => k + 1);
-            }}
+            onThreadSelect={showThread}
+            onSdkSelect={showSdkSession}
           />
           {view === "chat" && (
             <AlarmClock
