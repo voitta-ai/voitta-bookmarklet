@@ -96,6 +96,16 @@ lets the tester ask the AI whether the site did what the story says.
 5. After **Stop**, the panel keeps the recording for review, with a download: a
    zip with `report.html` and the pictures.
 
+### Stories to pick from
+
+With the `test-stories` plugin set up for a site, the recorder offers the
+examples of the project's stories, read from its GitHub repository. Picking one
+fills in its number and what should happen, and adds to anything you typed.
+After a **Passed** or **Failed**, **GitHub comment** drafts a comment with the
+results for the story's issue. You check it, and it is posted when you click
+twice. It has no pictures. Setup and the token's permissions:
+[`plugins/test-stories/docs/test-stories.md`](../plugins/test-stories/docs/test-stories.md).
+
 The bookmarklets can't record: the pictures and the recording across page loads
 need the extension.
 

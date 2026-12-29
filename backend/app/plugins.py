@@ -223,10 +223,12 @@ def load_all() -> list[Plugin]:
         frontend_bundle = data.get("frontend_bundle") if isinstance(
             data.get("frontend_bundle"), str
         ) else None
+        # An explicit [] means no site until the user adds one (extra_hosts).
+        no_hosts = data.get("host_patterns") == []
         raw_hp = data.get("host_patterns") or ["*"]
         if isinstance(raw_hp, str):
             raw_hp = [raw_hp]
-        host_patterns = tuple(p for p in raw_hp if isinstance(p, str) and p) or ("*",)
+        host_patterns = () if no_hosts else tuple(p for p in raw_hp if isinstance(p, str) and p) or ("*",)
         _import_python_module(plugin_dir, data)
         _warn_if_missing_frontend_bundle(plugin_dir, data)
         _register_mcp_servers(data.get("name") or plugin_dir.name, list(host_patterns), data)

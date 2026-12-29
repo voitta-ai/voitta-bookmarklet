@@ -138,6 +138,17 @@ async function stop() {
   return active.id;
 }
 
+// The stories of a site, which the backend reads from the project's repository.
+// Asked for here and not by the widget: scripts of the page could call the
+// widget's way to the backend. The backend refuses anyone but the extension.
+async function storiesApi(path, init = {}) {
+  const r = await fetch(`${await getBackend()}/api/stories${path}`, { credentials: "include", signal: AbortSignal.timeout(30_000), ...init });
+  if (r.status === 404) return { configured: false, stories: [] }; // an older backend
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(typeof body.detail === "string" ? body.detail : `the backend answered ${r.status}`);
+  return body;
+}
+
 // ── the panel ────────────────────────────────────────────────────────────
 //
 // `site` is what the panel's frame reports as the page that embeds it
@@ -190,6 +201,12 @@ const PANEL_OPS = {
   async "drop-shot"({ key, site }) { await ownStep(key, site); await patchStep(key, { shot: undefined }); },
   async "drop-step"({ key, site }) { await ownStep(key, site); await deleteStep(key); },
   async expected({ id, site, expected }) { await ownRecording(id, site); await patchRecording(id, { expected }); },
+  async stories({ site }) { return storiesApi(`?site=${encodeURIComponent(site)}`); },
+  async comment({ site, repo, issue, body }) {
+    return storiesApi("/comment", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ site, repo, issue, body }),
+    });
+  },
   async delete({ id, site }) {
     await ownRecording(id, site);
     if ((await getActive())?.id === id) await stop();

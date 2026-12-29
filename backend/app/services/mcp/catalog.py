@@ -350,4 +350,17 @@ def redact_plugins(raw: Any) -> dict:
                     if path == conn.decl.token_map_setting and isinstance(value, dict)
                     else bool(value)
                 )
+    # Any other field a plugin's settings_schema declares as a secret.
+    from app.plugins import all_plugins
+    for plugin in all_plugins():
+        for field in _object(getattr(plugin, "settings_schema", None)).get("fields") or []:
+            path = field.get("key") or ""
+            if field.get("type") != "secret" or not path.startswith("plugins."):
+                continue
+            *parents, last = path.split(".")[1:]
+            parent = result
+            for part in parents:
+                parent = _object(parent.get(part))
+            if last in parent:
+                parent["has_" + last] = bool(parent.pop(last))
     return result

@@ -94,3 +94,17 @@ ${stepsText(rec, steps) || "(none)"}
   const retval = new File([text], `${baseName(rec)}.md`, { type: "text/markdown" });
   return retval;
 }
+
+// The results as a draft for a comment on GitHub. Only what the tester decided
+// and wrote: the other steps can hold text of the page that is not for everyone.
+// `textOf` gives the wording of an example, if it is known.
+export function commentText(rec, steps, textOf) {
+  const results = steps.filter((s) => s.kind === "passed" || s.kind === "failed").map((s) => {
+    const wording = textOf(s.example);
+    const line = `- **${RESULT[s.kind]}** ${[s.example, wording].filter(Boolean).join(" ")}`.trimEnd();
+    const retval = s.text ? `${line}\n  Seen: ${s.text.replace(/\n/g, "\n  ")}` : line;
+    return retval;
+  });
+  const retval = `Tried by hand on ${rec.origin}, ${new Date(rec.started).toLocaleDateString("en-CA")}:\n\n${results.join("\n")}\n`;
+  return retval;
+}

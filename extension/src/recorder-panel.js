@@ -9,7 +9,7 @@
 // the person clicks "Ask in chat".
 
 import { b64ToBuf } from "./config.js";
-import { MAX_PICTURES, PRESELECTED, chatFile, downloadReport, make, stepLine } from "./recorder-format.js";
+import { MAX_PICTURES, PRESELECTED, chatFile, commentText, downloadReport, make, stepLine } from "./recorder-format.js";
 
 const $ = (id) => document.getElementById(id);
 const status = (text) => { $("status").textContent = text; };
@@ -40,6 +40,105 @@ async function picture(key) {
   const retval = pictures.get(key);
   return retval;
 }
+
+// ── stories ──────────────────────────────────────────────────────────────
+//
+// Only there when the person set up a repository for this site; the rest of
+// the recorder doesn't wait for them.
+
+let repo = null;
+let stories = []; // { id, title, issue, expected, examples: [{ id, text }] }
+let filled = ""; // what a story put into the form, so that the next pick may replace it
+
+const storyOf = (example) => stories.find((s) => s.examples.some((e) => e.id === example));
+const hasResults = () => steps.some((s) => s.kind === "passed" || s.kind === "failed");
+
+async function loadStories() {
+  const r = await call("stories");
+  repo = r.repo || null;
+  stories = r.stories;
+  $("stories-error").hidden = !r.error;
+  $("stories-error").textContent = r.error ? `The stories could not be read. ${r.error}` : "";
+  for (const box of document.querySelectorAll(".stories")) box.hidden = !stories.length;
+  for (const id of ["story", "note-story"]) {
+    $(id).replaceChildren(make("option", { value: "", textContent: "Choose an example" }), ...stories.map((s) => {
+      const group = make("optgroup", { label: `${s.id}. ${s.title}` });
+      group.append(...s.examples.map((e) => make("option", { value: e.id, textContent: `${e.id} ${e.text}`.slice(0, 120) })));
+      return group;
+    }));
+  }
+  if (rec) $("note-story").value = storyOf(rec.example) ? rec.example : "";
+  render();
+}
+
+// Adds a story to what is written already. Never removes what a person typed.
+function withStory(text, story) {
+  if (text.includes(story.expected)) return text;
+  const retval = !text.trim() || text === filled ? story.expected : `${text}\n\n${story.expected}`;
+  return retval.slice(0, 8000);
+}
+
+$("story").onchange = () => {
+  const story = storyOf($("story").value);
+  if (!story) return;
+  $("example").value = $("story").value;
+  $("expected").value = withStory($("expected").value, story);
+  filled = story.expected;
+};
+
+$("note-story").onchange = () => {
+  const story = storyOf($("note-story").value);
+  if (!story) return;
+  $("note-example").value = $("note-story").value;
+  const text = withStory($("rec-expected").value, story);
+  if (text === $("rec-expected").value) return;
+  $("rec-expected").value = text;
+  $("rec-expected").oninput();
+};
+
+function closeComment() {
+  $("comment").hidden = true;
+  delete $("post").dataset.sure;
+}
+
+function labelPost() {
+  delete $("post").dataset.sure;
+  $("post").textContent = $("issue").value ? `Post to #${$("issue").value}` : "Post";
+}
+
+$("draft").onclick = () => {
+  const last = steps.findLast((s) => (s.kind === "passed" || s.kind === "failed") && storyOf(s.example)?.issue);
+  $("comment-body").value = commentText(rec, steps, (id) => storyOf(id)?.examples.find((e) => e.id === id)?.text);
+  $("issue").value = last ? storyOf(last.example).issue : "";
+  $("repo").textContent = repo;
+  $("posted").hidden = true;
+  labelPost();
+  $("comment").hidden = false;
+};
+$("issue").oninput = labelPost;
+$("comment-body").oninput = labelPost;
+$("comment-close").onclick = closeComment;
+$("comment").onsubmit = (e) => {
+  e.preventDefault();
+  const issue = Number($("issue").value);
+  if ($("post").dataset.sure !== "yes") {
+    $("post").dataset.sure = "yes";
+    $("post").textContent = `Click again to post to ${repo}#${issue}`;
+    return;
+  }
+  $("post").disabled = true;
+  act(async () => {
+    try {
+      const { url } = await call("comment", { repo, issue, body: $("comment-body").value });
+      closeComment();
+      $("posted").replaceChildren("Posted: ", make("a", { href: url, target: "_blank", rel: "noreferrer", textContent: `${repo}#${issue}` }));
+      $("posted").hidden = false;
+    } finally {
+      $("post").disabled = false;
+      labelPost();
+    }
+  });
+};
 
 // ── drawing ──────────────────────────────────────────────────────────────
 
@@ -102,6 +201,7 @@ function render() {
     $("note-form").hidden = !live;
     $("stop").hidden = !live;
     for (const id of ["download", "delete", "again"]) $(id).hidden = live;
+    $("draft").hidden = !(repo && stories.length && hasResults());
     $("steps-summary").textContent = `Steps (${steps.length})`;
     pickDefaults();
     // Newest first while recording: the last step is what matters then.
@@ -122,7 +222,10 @@ function show(r) {
     pickedByHand = false;
     $("delete").textContent = "Delete";
     delete $("delete").dataset.sure;
+    closeComment();
+    $("posted").hidden = true;
     if (rec) {
+      $("note-story").value = storyOf(rec.example) ? rec.example : "";
       $("rec-expected").value = rec.expected;
       $("note-example").value = rec.example;
     }
@@ -219,6 +322,7 @@ if (site && /^https?:/.test(site)) {
   new ResizeObserver(() => toWidget({ t: "height", height: $("main").offsetHeight })).observe($("main"));
   chrome.runtime.onMessage.addListener((msg) => { if (msg?.t === "rec-changed") load(); });
   load();
+  loadStories().catch((err) => console.warn("[voitta] stories", err));
 } else {
   status("This page only works inside the Voitta panel.");
 }

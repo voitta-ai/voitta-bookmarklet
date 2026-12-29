@@ -7,7 +7,7 @@ p { margin: 4px 0; }
 #status:empty { display: none; }
 h2 { font-size: 13px; margin: 14px 0 4px; }
 label { display: block; margin: 8px 0 3px; }
-input, textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 5px 7px; border-radius: 6px;
+input, textarea, select { width: 100%; box-sizing: border-box; font: inherit; padding: 5px 7px; border-radius: 6px;
                   border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
 input[type="checkbox"] { width: auto; margin: 0 5px 0 0; }
 textarea { resize: vertical; }
