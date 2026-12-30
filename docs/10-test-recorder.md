@@ -74,7 +74,7 @@ Fine-grained tokens → Generate new token**.
 | Resource owner | the owner of the repository |
 | Repository access | **Only select repositories**, and that one repository |
 | Permission **Contents** | **Read-only** |
-| Permission **Issues** | **Read and write**, only if you want to post results |
+| Permission **Issues** | **Read and write**, only if you want to create issues or post results |
 
 GitHub adds **Metadata: Read-only** itself. An organization may have to approve the
 token first. Special cases, how the token is stored, and how a story page must
@@ -124,6 +124,11 @@ on the page is in them, so use a demo account and made-up data.
 ### Pass on the result
 
 - **Download** gives you a zip with a report and the pictures.
+- **Create issue** appears after a **Failed**, if your repository is set up (part 3). It
+  drafts a new issue with what should happen and what you saw. Edit the title and the
+  text. You can add the steps; pictures are never added. The button asks for a second
+  click, then creates the issue in the name of the token's owner. Each failed step in
+  the list has the same button.
 - **GitHub comment** drafts a comment with your results and notes, without pictures.
   Check the text and the issue number. The button asks for a second click, then
   posts in the name of the token's owner.

@@ -24,7 +24,8 @@ API = "https://api.github.com"
 CACHE_S = 300  # the panel asks again on every page load during a recording
 MAX_PAGES = 100
 MAX_EXPECTED = 8000  # what the recorder's "What should happen" field holds
-MAX_COMMENT = 60_000  # GitHub refuses more than 65,536 characters
+MAX_COMMENT = 60_000  # GitHub refuses more than 65,536 characters, also in an issue
+MAX_TITLE = 250  # GitHub refuses more than 256
 
 _REPO = re.compile(r"[A-Za-z0-9-]+/[A-Za-z0-9._-]+")
 _STORY = re.compile(r"### ([A-Z]+\d+)\. +(.+)")
@@ -168,14 +169,25 @@ async def list_stories() -> list[dict[str, Any]]:
     return stories
 
 
-async def post_comment(issue: int, body: str) -> str:
-    """Post one comment and return its address."""
+async def _post(path: str, doing: str, payload: dict[str, str]) -> dict[str, Any]:
     conf = _config()
     repo = _repo(conf)
     if not conf["token"]:
         raise StoriesError("Posting needs a GitHub token in Settings.")
     async with _client(conf["token"]) as gh:
-        r = await gh.post(f"{API}/repos/{repo}/issues/{issue}/comments", json={"body": body})
-    _check(r, f"posting to #{issue}", "Issues: Read and write for this repository")
-    retval = r.json()["html_url"]
+        r = await gh.post(f"{API}/repos/{repo}/{path}", json=payload)
+    _check(r, doing, "Issues: Read and write for this repository")
+    return r.json()
+
+
+async def post_comment(issue: int, body: str) -> str:
+    """Post one comment and return its address."""
+    made = await _post(f"issues/{issue}/comments", f"posting to #{issue}", {"body": body})
+    return made["html_url"]
+
+
+async def create_issue(title: str, body: str) -> dict[str, Any]:
+    """Create one issue and return its address and number."""
+    made = await _post("issues", "creating the issue", {"title": title, "body": body})
+    retval = {"url": made["html_url"], "number": made["number"]}
     return retval

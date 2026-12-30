@@ -9,7 +9,7 @@
 // person clicks "Ask in chat" or "Help me get ready".
 
 import { b64ToBuf } from "./config.js";
-import { MAX_PICTURES, PRESELECTED, chatFile, commentText, downloadReport, make, prepareText, stepLine } from "./recorder-format.js";
+import { MAX_PICTURES, PRESELECTED, chatFile, commentText, downloadReport, issueDraft, make, prepareText, stepLine, stepsText } from "./recorder-format.js";
 
 const $ = (id) => document.getElementById(id);
 const status = (text) => { $("status").textContent = text; };
@@ -108,7 +108,77 @@ function labelPost() {
   $("post").textContent = $("issue").value ? `Post to #${$("issue").value}` : "Post";
 }
 
+function showPosted(before, url, text) {
+  $("posted").replaceChildren(before, make("a", { href: url, target: "_blank", rel: "noreferrer", textContent: text }));
+  $("posted").hidden = false;
+}
+
+// ── a new issue for a failure ────────────────────────────────────────────
+
+let stepsAdded = ""; // what the checkbox put into the draft
+let failedStep = null; // the step the draft is about
+
+function labelIssue() {
+  delete $("issue-create").dataset.sure;
+  $("issue-create").textContent = "Create issue";
+}
+
+function closeIssue() {
+  $("issue-form").hidden = true;
+  labelIssue();
+}
+
+function draftIssue(step) {
+  const story = storyOf(step.example);
+  const { title, body } = issueDraft(rec, step, story?.examples.find((e) => e.id === step.example)?.text, story?.issue);
+  failedStep = step;
+  $("issue-title").value = title;
+  $("issue-body").value = body;
+  $("issue-steps").checked = false;
+  stepsAdded = "";
+  $("issue-repo").textContent = repo;
+  $("posted").hidden = true;
+  closeComment();
+  labelIssue();
+  $("issue-form").hidden = false;
+  $("issue-form").scrollIntoView({ block: "nearest" });
+}
+
+$("new-issue").onclick = () => draftIssue(steps.findLast((s) => s.kind === "failed"));
+$("issue-title").oninput = labelIssue;
+$("issue-body").oninput = labelIssue;
+$("issue-steps").onchange = () => {
+  const box = $("issue-body");
+  if ($("issue-steps").checked) {
+    stepsAdded = `\n**Steps**\n\n${stepsText(rec, steps.slice(0, steps.findIndex((s) => s.key === failedStep.key) + 1))}\n`;
+    box.value += stepsAdded;
+  } else box.value = box.value.replace(stepsAdded, () => "");
+  labelIssue();
+};
+$("issue-close").onclick = closeIssue;
+$("issue-form").onsubmit = (e) => {
+  e.preventDefault();
+  const button = $("issue-create");
+  if (button.dataset.sure !== "yes") {
+    button.dataset.sure = "yes";
+    button.textContent = `Click again to create it in ${repo}`;
+    return;
+  }
+  button.disabled = true;
+  act(async () => {
+    try {
+      const { url, number } = await call("issue", { repo, title: $("issue-title").value.trim(), body: $("issue-body").value });
+      closeIssue();
+      showPosted("Created: ", url, `${repo}#${number}`);
+    } finally {
+      button.disabled = false;
+      labelIssue();
+    }
+  });
+};
+
 $("draft").onclick = () => {
+  closeIssue();
   const last = steps.findLast((s) => (s.kind === "passed" || s.kind === "failed") && storyOf(s.example)?.issue);
   $("comment-body").value = commentText(rec, steps, (id) => storyOf(id)?.examples.find((e) => e.id === id)?.text);
   $("issue").value = last ? storyOf(last.example).issue : "";
@@ -133,8 +203,7 @@ $("comment").onsubmit = (e) => {
     try {
       const { url } = await call("comment", { repo, issue, body: $("comment-body").value });
       closeComment();
-      $("posted").replaceChildren("Posted: ", make("a", { href: url, target: "_blank", rel: "noreferrer", textContent: `${repo}#${issue}` }));
-      $("posted").hidden = false;
+      showPosted("Posted: ", url, `${repo}#${issue}`);
     } finally {
       $("post").disabled = false;
       labelPost();
@@ -185,6 +254,11 @@ function stepItem(s) {
       li.append(img);
     }
   }
+  if (s.kind === "failed" && repo) {
+    const report = make("button", { type: "button", className: "link", textContent: "Create issue" });
+    report.onclick = () => draftIssue(s);
+    tools.append(report);
+  }
   const remove = make("button", { type: "button", className: "link", textContent: "Remove step" });
   remove.onclick = () => act(() => call("drop-step", { key: s.key }));
   tools.append(remove);
@@ -204,6 +278,7 @@ function render() {
     $("note-form").hidden = !live;
     $("stop").hidden = !live;
     for (const id of ["download", "delete", "again"]) $(id).hidden = live;
+    $("new-issue").hidden = !(repo && steps.some((s) => s.kind === "failed"));
     $("draft").hidden = !(repo && stories.length && hasResults());
     $("steps-summary").textContent = `Steps (${steps.length})`;
     pickDefaults();
@@ -226,6 +301,7 @@ function show(r) {
     $("delete").textContent = "Delete";
     delete $("delete").dataset.sure;
     closeComment();
+    closeIssue();
     $("posted").hidden = true;
     if (rec) {
       $("note-story").value = storyOf(rec.example) ? rec.example : "";

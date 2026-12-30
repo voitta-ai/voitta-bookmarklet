@@ -118,6 +118,23 @@ When all is ready, tell me to click Start recording. If the recorder is folded a
   return retval;
 }
 
+// One failed result as a draft for a new issue on GitHub. Without the other
+// steps, for the same reason as in commentText; the tester can add them.
+export function issueDraft(rec, step, wording, storyIssue) {
+  const first = step.text.split("\n")[0];
+  const what = first.length > 100 ? `${first.slice(0, 99)}…` : first;
+  const title = [step.example, what || "failed when tried by hand"].filter(Boolean).join(": ");
+  const should = wording || rec.expected;
+  const body = [
+    `**What should happen**\n\n${[step.example, should].filter(Boolean).join(" ") || "(not written down)"}`,
+    `**What I saw**\n\n${step.text || "(describe it here)"}`,
+    `**Where:** ${rec.origin}${step.path || ""}, tried by hand on ${new Date(step.at).toLocaleDateString("en-CA")}`,
+    ...(storyIssue ? [`**Story:** #${storyIssue}`] : []),
+  ].join("\n\n");
+  const retval = { title, body: `${body}\n` };
+  return retval;
+}
+
 // The results as a draft for a comment on GitHub. Only what the tester decided
 // and wrote: the other steps can hold text of the page that is not for everyone.
 // `textOf` gives the wording of an example, if it is known.
