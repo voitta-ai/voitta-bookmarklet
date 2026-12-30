@@ -39,6 +39,17 @@ async function setActive(recording) {
   await chrome.action.setBadgeText({ text: recording ? "REC" : "" });
 }
 
+// A recording cut short by closing the browser, or by reloading or turning off the
+// extension, is still there to look at. All of these clear the session storage, and
+// no single event covers them, so this runs whenever the worker starts. A recording
+// that is still running keeps its entry there, and is left alone.
+async function endCutShort() {
+  const now = Date.now(); // a recording that starts meanwhile is not cut short
+  if (await getActive()) return;
+  for (const r of await listRecordings()) if (!r.ended && r.started < now) await patchRecording(r.id, { ended: now });
+}
+const tidied = endCutShort().catch((err) => console.warn("[voitta] could not end a recording that was cut short", err));
+
 // What someone is getting ready to test: { tabId, origin, example, expected }.
 // The assistant may load other pages for it, and the panel comes back with it.
 async function getPrep() {
@@ -176,6 +187,7 @@ async function ownStep(key, site) {
 
 const PANEL_OPS = {
   async state({ id, site }, tabId) {
+    await tidied;
     const active = await getActive();
     const mine = active?.tabId === tabId && active.origin === site;
     const all = (await listRecordings()).filter((r) => r.origin === site);
@@ -315,11 +327,6 @@ chrome.tabs.onRemoved.addListener(async (tabId) => {
   const active = await getActive();
   if (active?.tabId !== tabId) return;
   await openRecorder(`id=${await stop()}`);
-});
-
-// A recording cut short by closing the browser is still there to look at.
-chrome.runtime.onStartup.addListener(async () => {
-  for (const r of await listRecordings()) if (!r.ended) await patchRecording(r.id, { ended: Date.now() });
 });
 
 // Right-click on the toolbar icon. It also counts as opening the extension on

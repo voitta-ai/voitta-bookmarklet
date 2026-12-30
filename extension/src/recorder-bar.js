@@ -220,6 +220,7 @@
   let address = location.href;
   const opened = () => { lastError = ""; step("open", `Opened ${path()}`); };
   const timer = setInterval(() => {
+    if (!chrome.runtime?.id) { running = false; host.remove(); globalThis.__voittaRecorderBar = false; } // the extension was reloaded
     if (!running) { clearInterval(timer); return; }
     show();
     const now = location.href.split("#")[0];
