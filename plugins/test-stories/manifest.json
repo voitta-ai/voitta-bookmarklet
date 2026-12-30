@@ -31,7 +31,7 @@
         "type": "secret",
         "label": "GitHub token",
         "placeholder": "github_pat_…",
-        "help": "A fine-grained token for this one repository. Contents: Read-only is enough to list the stories. Add Issues: Read and write only if you also want to post results as comments. A public repository needs no token for the list."
+        "help": "A fine-grained token for this one repository. Contents: Read-only is enough to list the stories. Add Issues: Read and write only if you also want to create issues or post results as comments. A public repository needs no token for the list."
       }
     ]
   }

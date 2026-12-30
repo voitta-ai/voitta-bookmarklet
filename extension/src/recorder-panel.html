@@ -46,6 +46,7 @@
       <div class="row">
         <button id="ask" class="primary" type="button">Ask in chat</button>
         <button id="stop" class="deck" type="button"><span class="stop-icon" aria-hidden="true"></span>Stop</button>
+        <button id="new-issue" type="button" hidden>Create issue</button>
         <button id="draft" type="button" hidden>GitHub comment</button>
         <button id="download" type="button">Download</button>
         <button id="delete" type="button">Delete</button>
@@ -60,6 +61,17 @@
         <div class="row">
           <button id="post" class="primary" type="submit"></button>
           <button id="comment-close" type="button">Cancel</button>
+        </div>
+      </form>
+      <form id="issue-form" hidden>
+        <label for="issue-title">New issue in <span id="issue-repo"></span></label>
+        <input id="issue-title" maxlength="250" required>
+        <label for="issue-body">Check it: everyone who can see the repository can read it.</label>
+        <textarea id="issue-body" rows="9" maxlength="60000" required></textarea>
+        <label><input id="issue-steps" type="checkbox"> Add the steps up to the failure. They can hold text from the page.</label>
+        <div class="row">
+          <button id="issue-create" class="primary" type="submit"></button>
+          <button id="issue-close" type="button">Cancel</button>
         </div>
       </form>
       <p id="posted" class="hint" hidden></p>

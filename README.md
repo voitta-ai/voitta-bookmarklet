@@ -128,7 +128,7 @@ token**, and choose:
 | Resource owner | the account or organization that owns the repository |
 | Repository access | **Only select repositories**, and that one repository |
 | **Contents** permission | **Read-only**: lists the stories |
-| **Issues** permission | **Read and write**, only if you want to post results as comments |
+| **Issues** permission | **Read and write**, only if you want to create issues or post results as comments |
 
 GitHub adds **Metadata: Read-only** by itself. Nothing else is needed. An
 organization can require an owner's approval before the token works. Outside

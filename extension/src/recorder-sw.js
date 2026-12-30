@@ -221,6 +221,13 @@ const PANEL_OPS = {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ site, repo, issue, body }),
     });
   },
+  async issue({ site, repo, title, body }) {
+    const r = await storiesApi("/issue", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ site, repo, title, body }),
+    });
+    if (!r.url) throw new Error("This Voitta backend is too old to create issues. Update it.");
+    return r;
+  },
   async delete({ id, site }) {
     await ownRecording(id, site);
     if ((await getActive())?.id === id) await stop();

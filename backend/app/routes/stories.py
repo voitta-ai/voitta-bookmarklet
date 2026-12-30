@@ -44,24 +44,47 @@ async def get_stories(request: Request, site: str) -> dict:
         return {"configured": True, "stories": [], "error": "GitHub could not be reached."}
 
 
-class Comment(BaseModel):
+class Post(BaseModel):
     site: str
     repo: str
-    issue: int = Field(gt=0)
     body: str = Field(min_length=1, max_length=stories.MAX_COMMENT)
+
+
+class Comment(Post):
+    issue: int = Field(gt=0)
+
+
+class Issue(Post):
+    title: str = Field(min_length=1, max_length=stories.MAX_TITLE)
+
+
+def _check_post(request: Request, p: Post) -> None:
+    if _site(request, p.site) is None:
+        raise HTTPException(400, "No stories are set up for this site.")
+    # The person agreed to post to the repository they were shown.
+    if p.repo != stories.repo_name():
+        raise HTTPException(409, "The repository in Settings has changed. Reload the page.")
 
 
 @router.post("/comment")
 async def comment(request: Request, c: Comment) -> dict:
-    if _site(request, c.site) is None:
-        raise HTTPException(400, "No stories are set up for this site.")
     try:
-        # The person agreed to post to the repository they were shown.
-        if c.repo != stories.repo_name():
-            raise HTTPException(409, "The repository in Settings has changed. Reload the page.")
+        _check_post(request, c)
         return {"url": await stories.post_comment(c.issue, c.body)}
     except stories.StoriesError as exc:
         raise HTTPException(502, str(exc)) from exc
     except httpx.HTTPError as exc:
         logger.warning("stories: comment failed", exc_info=True)
         raise HTTPException(502, "GitHub did not answer. Look at the issue before you try again.") from exc
+
+
+@router.post("/issue")
+async def issue(request: Request, i: Issue) -> dict:
+    try:
+        _check_post(request, i)
+        return await stories.create_issue(i.title, i.body)
+    except stories.StoriesError as exc:
+        raise HTTPException(502, str(exc)) from exc
+    except httpx.HTTPError as exc:
+        logger.warning("stories: creating an issue failed", exc_info=True)
+        raise HTTPException(502, "GitHub did not answer. Look at the repository's issues before you try again.") from exc

@@ -15,7 +15,7 @@ In the panel, open Settings (gear icon) → **Plugins** → **test-stories**:
    `staging.example.com`. Approve the site in the extension as usual.
 2. Click the plugin's name to expand it. Enter the **Repository** (`owner/name`),
    the **Branch** (leave it empty for the repository's default branch) and the **Folder** with the pages, such as `docs/product`.
-3. For a private repository, or to post comments, save a **GitHub token**.
+3. For a private repository, or to create issues and post comments, save a **GitHub token**.
 
 There is one repository for all the hosts you add. Changes to the pages show up
 within five minutes.
@@ -32,7 +32,7 @@ settings → Personal access tokens → Fine-grained tokens → Generate new tok
 | Permission | Access | For |
 | --- | --- | --- |
 | Contents | Read-only | the list of stories |
-| Issues | Read and write | posting results as comments; leave it out if you don't |
+| Issues | Read and write | creating issues and posting results as comments; leave it out if you don't |
 | Metadata | Read-only | added by GitHub |
 
 An organization can require an owner's approval; until then the token only reads
@@ -74,6 +74,14 @@ What should happen
   starts with *Dropped*, are not listed.
 - The first link to an issue of the same repository on the `**Work:**` line is
   where comments are suggested to go. Without one, type the number.
+
+## Creating an issue
+
+After a **Failed**, the recorder shows **Create issue**, also next to each failed
+step. It drafts an issue in the same repository with the example, what should
+happen, what you saw, the page and a link to the story's issue. The steps are added
+only if you tick the box, and pictures never are. Edit it first: the button asks for
+a second click, then creates it in the name of the token's owner.
 
 ## Posting results
 

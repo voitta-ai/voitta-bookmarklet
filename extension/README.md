@@ -103,6 +103,7 @@ Follow the [step-by-step guide](../docs/10-test-recorder.md), which has pictures
 With the `test-stories` plugin set up for a site, the recorder offers the
 examples of the project's stories, read from its GitHub repository. Picking one
 fills in its number and what should happen, and adds to anything you typed.
+After a **Failed**, **Create issue** drafts a new issue in that repository.
 After a **Passed** or **Failed**, **GitHub comment** drafts a comment with the
 results for the story's issue. You check it, and it is posted when you click
 twice. It has no pictures. Setup and the token's permissions:
