@@ -92,6 +92,7 @@ $("note-story").onchange = () => {
   const story = storyOf($("note-story").value);
   if (!story) return;
   $("note-example").value = $("note-story").value;
+  $("expected-box").open = true; // so that the person sees what was filled in
   const text = withStory($("rec-expected").value, story);
   if (text === $("rec-expected").value) return;
   $("rec-expected").value = text;
