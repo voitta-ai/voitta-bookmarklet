@@ -17,17 +17,25 @@ a time."* It can read this page. The site in the pictures is made up.
 
 You need a running Voitta backend. The [README](../README.md) shows how to start one.
 
+The site you test has to be on `https`, or on your own computer (`localhost` or
+`127.0.0.1`). On any other `http` site the assistant opens, but can't record.
+
 ## 1. Install the Chrome extension
+
+You need Chrome 135 or later, and 138 or later for step 4.
 
 1. Download `voitta-extension-X.Y.Z.zip` from the
    [releases](https://github.com/voitta-ai/voitta-bookmarklet/releases), in the
-   version of your backend, and unzip it to a folder that you will keep.
+   version of your backend, and unzip it to a folder that you will keep. If you
+   just started the backend with Docker as in the README, that is the latest one.
 2. Open `chrome://extensions` and turn on **Developer mode**.
 3. Click **Load unpacked** and select the `voitta-extension` folder.
 4. On the extension's card, click **Details** and turn on **Allow User Scripts**.
    The assistant needs it to click and type on some sites.
-5. Open the site you want to test, click the Voitta icon in the toolbar, and click
-   **Allow**. The assistant opens beside the page.
+5. Chrome keeps new extensions behind the puzzle piece in the toolbar. Click it,
+   then the pin beside Voitta, so that the Voitta icon stays in the toolbar.
+6. Open the site you want to test, click the Voitta icon, and click **Allow**. The
+   assistant opens beside the page.
 
 **To update:** replace the files in the same folder with those of the new release,
 click the reload arrow on the card, and reload your page. Don't click **Remove**:
@@ -35,15 +43,17 @@ that deletes your recordings.
 
 ## 2. Choose a model
 
-Click the gear icon in the panel and pick a provider.
+Without a model, the panel may open on Settings. Otherwise click the gear icon in
+the panel. Pick a provider.
 
-- **With an API key:** paste the key.
-- **With a Claude Pro or Max subscription:** choose **Claude (subscription)**. Run
-  `claude setup-token` in a terminal and approve it in the browser. Write any
-  message in the chat; it then opens a box for the token. Paste the token there,
-  not into the chat. A token in a shell profile is not picked up.
+- **With an API key:** paste the key and click **Save**.
+- **With a Claude Pro or Max subscription:** choose **Claude (subscription)** and
+  click **Save**. Run `claude setup-token` in a terminal and approve it in the
+  browser. Write any message in the chat; it then opens a box for the token. Paste
+  the token there, not into the chat. A token in a shell profile is not picked up.
 
-You can record without a model. Only the chat needs one.
+You can record without a model. Only the chat needs one. The arrow (←) at the top
+of the panel goes from Settings back to the chat.
 
 ## 3. Connect your stories (optional)
 
@@ -84,7 +94,8 @@ look: [test stories plugin](../plugins/test-stories/docs/test-stories.md).
 
 ### Pick what you test
 
-Click the red circle at the top of the panel. Pick an example from the list, or
+Click the red circle at the top of the panel. While Settings is open it is hidden:
+click the arrow (←) first. Pick an example from the list, or
 type what should happen.
 
 ![An example is picked in the recorder](images/recorder-picked.png)
@@ -118,8 +129,8 @@ Write `continue` if something is left to do.
 
 ![A recording is running](images/recorder-recording.png)
 
-What you type is left out: fields are painted over in the pictures. Everything else
-on the page is in them, so use a demo account and made-up data.
+What you type is left out: text fields are painted over in the pictures. Everything
+else on the page is in them, also what you choose in a drop-down or a checkbox, so use a demo account and made-up data.
 
 ### Pass on the result
 
@@ -139,7 +150,9 @@ on the page is in them, so use a demo account and made-up data.
 
 | What you see | What to do |
 | --- | --- |
-| No red circle | Open the assistant with the extension, not a bookmarklet, and update the extension. |
+| No Voitta icon | Click the puzzle piece in Chrome's toolbar, then the pin beside Voitta. |
+| No red circle | If Settings is open, click the arrow (←). Otherwise open the assistant with the extension, not a bookmarklet, and update the extension. |
+| "Only permissions specified in the manifest may be requested" | The site is on `http`. Test it on `https`, or on your own computer. |
 | No list of stories | Check that this site is under **Yours**, and check the repository, the folder and the token. |
 | No **Help me get ready** | Pick an example or fill in **What should happen**. |
 | The message waits in the box instead of being sent | The assistant was busy or has no model yet. Send it yourself when it is ready. |
